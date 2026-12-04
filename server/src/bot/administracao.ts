@@ -62,8 +62,10 @@ export const criarComandosDeAdministracao = (
 export function textoDoResumoDiario(uso: ServicoUso) {
   const r = uso.resumoDeOntem();
   const dia = r.dia.split('-').reverse().join('/');
-  return `📊 **Resumo de ${dia}**
-Perguntas respondidas: ${r.perguntas}
-Custo: ${dolar(r.custo)}
-Limites atingidos: ${r.limites}`;
+  return [
+    `📊 **Resumo de ${dia}**`,
+    `Perguntas respondidas: ${r.perguntas}`,
+    `Custo: ${dolar(r.custo)}`,
+    `Limites atingidos: ${r.limites}`,
+  ].join('\n');
 }

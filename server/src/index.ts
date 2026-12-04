@@ -1,5 +1,6 @@
 import { Events } from 'discord.js';
 import cron from 'node-cron';
+import { criarServidorWeb } from './api/servidor';
 import { montarAplicacao } from './app';
 import { textoDoResumoDiario } from './bot/administracao';
 import { criarBoasVindas } from './bot/boas-vindas';
@@ -68,6 +69,17 @@ async function iniciar() {
   );
 
   await cliente.login(env.DISCORD_TOKEN);
+
+  const web = await criarServidorWeb(app, env, logger);
+  await web.listen({ host: env.HOST, port: env.PORT });
+
+  const encerrar = async () => {
+    await web.close();
+    await cliente.destroy();
+    process.exit(0);
+  };
+  process.once('SIGINT', () => void encerrar());
+  process.once('SIGTERM', () => void encerrar());
 }
 
 iniciar().catch((err: unknown) => {

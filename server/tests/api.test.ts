@@ -1,0 +1,135 @@
+import { pino } from 'pino';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { criarServidorWeb } from '../src/api/servidor';
+import { montarAplicacao } from '../src/app';
+import { lerAmbiente } from '../src/config';
+import { abrirBanco } from '../src/db';
+import { envValido, IDS } from './ambiente';
+
+const ORG = '200000000000000001';
+const MOD = '200000000000000002';
+const MEMBRO = '200000000000000003';
+const agenda = { criar: async () => '1', publicar: async () => {}, link: () => 'x' };
+const logger = pino({ enabled: false });
+let cargos: Record<string, string[]>;
+
+async function preparar(extra: object = {}) {
+  const env = lerAmbiente({ ...envValido, ...extra });
+  const app = montarAplicacao(env, abrirBanco(':memory:'), logger, {
+    buscarCargos: async (id) => cargos[id] ?? null,
+    avisar: () => {},
+    agenda: agenda as never,
+  });
+  const servidor = await criarServidorWeb(app, env, logger);
+  const sessao = (id: string) => {
+    const dados = servidor.createSecureSession({ usuario: { id, nome: 'Ana', avatar: null } });
+    return { sessao: servidor.encodeSecureSession(dados) };
+  };
+  const pedir = (method: 'GET' | 'PUT' | 'POST', url: string, quem?: string, payload?: object) =>
+    servidor.inject({
+      method,
+      url,
+      payload,
+      cookies: quem ? sessao(quem) : {},
+      headers: { origin: envValido.PUBLIC_URL },
+    });
+  return { app, servidor, pedir, sessao };
+}
+
+beforeEach(() => {
+  cargos = { [ORG]: [IDS.organizacao], [MOD]: [IDS.moderacao], [MEMBRO]: [] };
+});
+
+describe('acesso ao painel', () => {
+  it('não aceita rota sem nível declarado, nem rota da API pública', async () => {
+    const { servidor } = await preparar();
+    const tratar = async () => 'dados';
+    expect(() => servidor.get('/nova', tratar)).toThrow(/nível/);
+    expect(() => servidor.get('/api/nova', { config: { nivel: 'publico' } }, tratar)).toThrow(
+      /nível/,
+    );
+  });
+
+  it.each([
+    ['sem sessão', undefined, 401],
+    ['sem cargo', MEMBRO, 403],
+    ['fora do servidor', '200000000000000009', 403],
+    ['Moderação, por padrão', MOD, 403],
+    ['Organização', ORG, 200],
+  ])('%s', async (_, quem, status) => {
+    const { pedir } = await preparar();
+    for (const rota of ['sessao', 'resumo', 'uso', 'membros', 'eventos', 'conteudo', 'auditoria']) {
+      expect((await pedir('GET', `/api/${rota}`, quem)).statusCode).toBe(status);
+    }
+  });
+
+  it('corta o acesso quando o cargo é removido', async () => {
+    const agora = vi.spyOn(Date, 'now');
+    const { pedir } = await preparar();
+    expect((await pedir('GET', '/api/resumo', ORG)).statusCode).toBe(200);
+    cargos[ORG] = [];
+    agora.mockReturnValue(Date.now() + 60_001);
+    expect((await pedir('GET', '/api/resumo', ORG)).statusCode).toBe(403);
+    agora.mockRestore();
+  });
+
+  it('Moderação só lê, quando liberada', async () => {
+    const { pedir, app } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
+    expect((await pedir('GET', '/api/sessao', MOD)).json()).toMatchObject({ podeEditar: false });
+    const dados = app.configuracoes.obter();
+    expect((await pedir('PUT', '/api/configuracoes', MOD, dados)).statusCode).toBe(403);
+  });
+
+  it('recusa alterações vindas de outra origem', async () => {
+    const { servidor, sessao, app } = await preparar();
+    for (const headers of [{}, { origin: 'https://malicioso.example' }]) {
+      const r = await servidor.inject({
+        method: 'PUT',
+        url: '/api/configuracoes',
+        cookies: sessao(ORG),
+        headers,
+        payload: { ...app.configuracoes.obter(), maxTokens: 999 },
+      });
+      expect(r.statusCode).toBe(403);
+    }
+    expect(app.configuracoes.obter().maxTokens).toBe(600);
+  });
+});
+
+describe('login', () => {
+  it('pede só o escopo identify e recusa state inválido', async () => {
+    const { servidor } = await preparar();
+    const inicio = await servidor.inject('/auth/discord');
+    const destino = new URL(inicio.headers.location!);
+    expect(destino.host).toBe('discord.com');
+    expect(destino.searchParams.get('scope')).toBe('identify');
+    const volta = await servidor.inject('/auth/discord/callback?code=x&state=falso');
+    expect(volta.headers.location).toBe('/?login=falhou');
+  });
+});
+
+describe('alterações', () => {
+  it('validam os dados, valem na hora e ficam na auditoria', async () => {
+    const { pedir, app } = await preparar();
+    const atual = app.configuracoes.obter();
+    const invalida = await pedir('PUT', '/api/configuracoes', ORG, { ...atual, maxTokens: -1 });
+    expect(invalida.statusCode).toBe(400);
+    await pedir('PUT', '/api/configuracoes', ORG, { ...atual, perguntasPorDia: 5 });
+    expect(app.configuracoes.obter().perguntasPorDia).toBe(5);
+    const { itens } = (await pedir('GET', '/api/auditoria', ORG)).json();
+    expect(itens).toMatchObject([{ autorNome: 'Ana', origem: 'painel' }]);
+  });
+
+  it('criam eventos pelo mesmo serviço do comando', async () => {
+    const { pedir, app } = await preparar();
+    const r = await pedir('POST', '/api/eventos', ORG, {
+      titulo: 'Build day',
+      descricao: 'Vamos construir',
+      inicio: new Date(Date.now() + 1e8).toISOString(),
+      duracaoMinutos: 60,
+      canal: 'sala',
+    });
+    expect(r.statusCode).toBe(200);
+    expect(app.eventos.proximos()).toHaveLength(1);
+  });
+});
