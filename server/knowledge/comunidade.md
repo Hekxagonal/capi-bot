@@ -31,7 +31,7 @@ A Claude Builders Brasil é uma comunidade independente, em português, para que
 ## Como usar este assistente
 
 - Mencione o bot em #pergunte-ao-bot ou use o comando /pergunta. Cada pergunta abre um tópico.
-- Para continuar a conversa no tópico, mencione o bot de novo ou responda à mensagem dele com a notificação ligada.
+- No tópico, quem fez a pergunta continua a conversa sem mencionar o bot. As outras pessoas precisam mencioná-lo.
 - Há um limite de perguntas por pessoa por dia.
 
 ## Links úteis

@@ -20,7 +20,7 @@ No [Discord Developer Portal](https://discord.com/developers/applications):
 
 1. Clique em **New Application** e dê um nome.
 2. Em **Bot**, clique em **Reset Token** e guarde o valor (`DISCORD_TOKEN`).
-3. Ainda em **Bot**, ative **Server Members Intent**. Deixe **Message Content Intent** desligado: o bot não precisa dele.
+3. Ainda em **Bot**, ative **Server Members Intent** e **Message Content Intent**.
 4. Em **OAuth2**, copie o **Client ID** (`DISCORD_CLIENT_ID`) e o **Client Secret** (`DISCORD_CLIENT_SECRET`).
 5. Em **OAuth2 > Redirects**, cadastre o endereço de retorno do login. Ele precisa ser igual ao `PUBLIC_URL` mais `/auth/discord/callback`:
    - desenvolvimento: `http://localhost:5173/auth/discord/callback`
@@ -132,7 +132,9 @@ npm start
 | `/custos`         | Organização | Gasto de hoje, 7 e 30 dias, e quanto falta para o teto |
 | `/limites`        | Organização | Limites atuais                                         |
 
-Para continuar uma conversa no tópico, **mencione o bot** ou responda a uma mensagem dele com a menção ligada. Sem isso, o Discord não entrega o texto ao bot, porque ele não usa o Message Content Intent.
+No tópico, quem fez a pergunta continua a conversa **sem mencionar o bot**. As outras pessoas precisam mencioná-lo.
+
+Por causa do Message Content Intent, o Discord entrega ao bot as mensagens de todos os canais. O código só usa o texto das que são dirigidas a ele em #pergunte-ao-bot e nos tópicos desse canal.
 
 ## Variáveis de ambiente
 
@@ -169,7 +171,7 @@ Os limites abaixo são só o valor inicial. Depois que alguém salva no painel, 
 | `INTERVALO_SEGUNDOS` | `10`    | Intervalo entre perguntas da mesma pessoa        |
 | `TETO_DIARIO_USD`    | `1`     | Gasto máximo por dia, em US$                     |
 | `MAX_TOKENS`         | `600`   | Tamanho máximo da resposta                       |
-| `TAMANHO_HISTORICO`  | `6`     | Mensagens do tópico que entram no contexto       |
+| `TAMANHO_HISTORICO`  | `4`     | Mensagens anteriores no contexto (2 da pessoa e 2 do bot) |
 | `TETO_TOKENS_PROMPT` | `20000` | Acima disso, o histórico mais antigo é cortado   |
 
 O prompt do sistema, as boas-vindas e a base de conhecimento começam com os arquivos de `server/prompts` e `server/knowledge`. Depois do primeiro início, edite pelo painel, em **Conteúdo**.

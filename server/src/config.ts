@@ -56,7 +56,7 @@ const ambienteSchema = basicoSchema.extend({
   INTERVALO_SEGUNDOS: z.coerce.number().default(10),
   TETO_DIARIO_USD: z.coerce.number().default(1),
   MAX_TOKENS: z.coerce.number().default(600),
-  TAMANHO_HISTORICO: z.coerce.number().default(6),
+  TAMANHO_HISTORICO: z.coerce.number().default(4),
   TETO_TOKENS_PROMPT: z.coerce.number().default(20_000),
 });
 

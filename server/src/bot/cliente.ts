@@ -3,11 +3,12 @@ import type { Logger } from '../logger';
 
 export function criarCliente() {
   return new Client({
-    // MessageContent stays off on purpose: Discord already delivers messages that mention the bot.
+    // MessageContent is only for threads in the questions channel, where no mention is needed.
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.GuildMembers,
+      GatewayIntentBits.MessageContent,
     ],
     // Safety net: no message can ping anyone unless the call explicitly allows it.
     allowedMentions: { parse: [], repliedUser: false },

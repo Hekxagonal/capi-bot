@@ -14,7 +14,7 @@ it('aceita um ambiente completo e aplica os padrões, inclusive em linhas vazias
     intervaloSegundos: 10,
     tetoDiarioUsd: 1,
     maxTokens: 600,
-    tamanhoHistorico: 6,
+    tamanhoHistorico: 4,
     tetoTokensPrompt: 20_000,
   });
 });
@@ -46,9 +46,11 @@ it('sai de servidores não configurados e fica no configurado', async () => {
 
 it('usa só as intents mínimas e não marca ninguém por padrão', () => {
   const { options } = criarCliente();
-  expect(options.intents.has(GatewayIntentBits.MessageContent)).toBe(false);
   expect(options.intents.bitfield).toBe(
-    GatewayIntentBits.Guilds | GatewayIntentBits.GuildMessages | GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.Guilds |
+      GatewayIntentBits.GuildMessages |
+      GatewayIntentBits.GuildMembers |
+      GatewayIntentBits.MessageContent,
   );
   expect(options.allowedMentions).toEqual({ parse: [], repliedUser: false });
 });

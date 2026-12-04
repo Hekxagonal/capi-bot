@@ -40,8 +40,30 @@ function problemaNaPergunta(texto: string): string | null {
   return null;
 }
 
-const tirarMencao = (texto: string, botId: string) =>
-  texto.replace(new RegExp(`<@!?${botId}>`, 'g'), '').trim();
+/** The mention menu also offers the bot's own role, which has the same name as the bot. */
+const cargoDoBot = (m: Message) => m.guild?.roles.botRoleFor(m.client.user.id)?.id ?? '';
+
+const tirarMencao = (m: Message) =>
+  m.content.replace(new RegExp(`<@(!?${m.client.user.id}|&${cargoDoBot(m)})>`, 'g'), '').trim();
+
+const perfil = (usuarioId: string) => `https://discord.com/users/${usuarioId}`;
+
+/** Who asked the question that opened the thread, or null when the bot did not open it. */
+async function buscarDono(topico: ThreadChannel, botId: string) {
+  if (topico.ownerId !== botId) return null;
+  const inicial = await topico.fetchStarterMessage().catch(() => null);
+  // From /pergunta, the first message is an embed by the bot that links to the person.
+  return inicial?.author.id === botId
+    ? (inicial.embeds[0]?.author?.url?.split('/').pop() ?? null)
+    : (inicial?.author.id ?? null);
+}
+
+/** The owner of a thread talks to the bot without mentioning it, unless they mention someone else. */
+function falaComOBot(m: Message, dono: string | null) {
+  const { users, roles } = m.mentions;
+  if (users.has(m.client.user.id) || roles.has(cargoDoBot(m))) return true;
+  return m.author.id === dono && users.size === 0 && m.content !== '';
+}
 
 function nomeDoTopico(pergunta: string) {
   const limpo = pergunta
@@ -51,22 +73,30 @@ function nomeDoTopico(pergunta: string) {
   return limpo.length > 80 ? `${limpo.slice(0, 79)}…` : limpo || 'Pergunta';
 }
 
-/** Without the MessageContent intent, only messages that mention the bot (and its own) have text. */
+/** Only the conversation with the bot: what people say to each other in the thread stays out. */
 async function lerHistorico(topico: ThreadChannel, antesDe: string, botId: string) {
+  const dono = await buscarDono(topico, botId);
   const anteriores = [...(await topico.messages.fetch({ limit: 50, before: antesDe })).values()];
   const mensagens = anteriores
     .reverse()
-    .filter((m) => !m.system && m.content)
+    .filter((m) => !m.system && (m.author.id === botId || falaComOBot(m, dono)))
     .map((m): Mensagem => ({
       papel: m.author.id === botId ? 'assistant' : 'user',
-      texto: tirarMencao(m.content, botId),
+      texto: tirarMencao(m),
     }));
   // The first question lives in the parent channel. From /pergunta, it is an embed by the bot.
   const inicial = await topico.fetchStarterMessage().catch(() => null);
-  const pergunta =
-    inicial && (tirarMencao(inicial.content, botId) || inicial.embeds[0]?.description);
+  const pergunta = inicial && (tirarMencao(inicial) || inicial.embeds[0]?.description);
   if (pergunta) mensagens.unshift({ papel: 'user', texto: pergunta });
-  return mensagens.filter((m) => m.texto);
+
+  // Long answers are sent in several messages, which count as one.
+  const turnos: Mensagem[] = [];
+  for (const m of mensagens.filter((m) => m.texto)) {
+    const ultimo = turnos.at(-1);
+    if (ultimo?.papel === m.papel) ultimo.texto += `\n${m.texto}`;
+    else turnos.push(m);
+  }
+  return turnos;
 }
 
 export function criarPerguntas(deps: Dependencias) {
@@ -128,16 +158,16 @@ export function criarPerguntas(deps: Dependencias) {
   async function aoReceberMensagem(mensagem: Message) {
     const botId = mensagem.client.user.id;
     if (mensagem.author.bot || mensagem.system || mensagem.guildId !== guildId) return;
-    if (!mensagem.mentions.users.has(botId)) return;
-    if (!(await autorizador.autorizar(mensagem.author.id, 'membro', 'perguntar'))) return;
-
     const { channel } = mensagem;
     const noTopico = channel.isThread() && channel.parentId === canalId;
+    if (!falaComOBot(mensagem, noTopico ? await buscarDono(channel, botId) : null)) return;
+    if (!(await autorizador.autorizar(mensagem.author.id, 'membro', 'perguntar'))) return;
+
     if (!noTopico && mensagem.channelId !== canalId) {
       await mensagem.reply(aviso(`Me chame em <#${canalId}> que eu respondo por lá.`));
       return;
     }
-    const pergunta = tirarMencao(mensagem.content, botId);
+    const pergunta = tirarMencao(mensagem);
     const problema = problemaNaPergunta(pergunta);
     if (problema) {
       await mensagem.reply(aviso(problema));
@@ -193,7 +223,11 @@ export function criarPerguntas(deps: Dependencias) {
             const inicial = await canal.send({
               embeds: [
                 new EmbedBuilder()
-                  .setAuthor({ name: nome, iconURL: interacao.user.displayAvatarURL() })
+                  .setAuthor({
+                    name: nome,
+                    iconURL: interacao.user.displayAvatarURL(),
+                    url: perfil(interacao.user.id),
+                  })
                   .setDescription(pergunta),
               ],
               allowedMentions: SEM_MENCOES,

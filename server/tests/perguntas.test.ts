@@ -61,18 +61,22 @@ describe('perguntas', () => {
     messages: { fetch: vi.fn() },
     fetchStarterMessage: vi.fn(),
     parentId: IDS.perguntas,
+    ownerId: IDS.bot,
     isThread: () => true,
   };
+  const guild = { roles: { botRoleFor: () => ({ id: 'cargo-do-bot' }) } };
+  const semMencao = { users: new Map(), roles: new Map() };
   const criarMensagem = (extra: object = {}) => {
     const mensagem = {
       id: '99',
       client: { user: { id: IDS.bot } },
       author: { id: 'ana', bot: false, displayName: 'Ana' },
+      guild,
       guildId: IDS.guild,
       channelId: IDS.perguntas,
       channel: { isThread: () => false },
       content: `<@${IDS.bot}> o que é MCP?`,
-      mentions: { users: new Map([[IDS.bot, {}]]) },
+      mentions: { users: new Map([[IDS.bot, {}]]), roles: new Map() },
       reply: vi.fn(async (_: unknown) => {}),
       startThread: vi.fn(async (_: unknown) => topico),
       ...extra,
@@ -104,28 +108,58 @@ describe('perguntas', () => {
 
   it('continua a conversa do tópico com o histórico, sem os avisos do bot', async () => {
     const item = (id: string, autor: string, content: string) =>
-      [id, { author: { id: autor }, content, system: false }] as const;
+      [id, criarMensagem({ author: { id: autor }, content, mentions: semMencao })] as const;
     topico.messages.fetch.mockResolvedValue(
       new Collection([
         item('3', IDS.bot, ''), // notice: embed only
-        item('2', 'bia', ''), // did not mention the bot, so Discord hides the text
+        item('2', 'bia', 'Também quero saber'), // talking to other people, not to the bot
+        item('1b', IDS.bot, 'Ele é aberto.'), // second part of a long answer
         item('1', IDS.bot, 'É um protocolo.'),
       ]),
     );
-    topico.fetchStarterMessage.mockResolvedValue({
-      content: '',
-      embeds: [{ description: 'MCP?' }],
+    topico.fetchStarterMessage.mockResolvedValue(
+      criarMensagem({
+        author: { id: IDS.bot },
+        content: '',
+        embeds: [{ description: 'MCP?', author: { url: 'https://discord.com/users/ana' } }],
+      }),
+    );
+    const mensagem = criarMensagem({
+      channel: topico,
+      channelId: 'topico',
+      content: 'o que é MCP?',
+      mentions: semMencao,
     });
-    const mensagem = criarMensagem({ channel: topico, channelId: 'topico' });
     await aoReceberMensagem(mensagem);
     expect(claude).toHaveBeenCalledWith('o que é MCP?', [
       { papel: 'user', texto: 'MCP?' },
-      { papel: 'assistant', texto: 'É um protocolo.' },
+      { papel: 'assistant', texto: 'É um protocolo.\nEle é aberto.' },
     ]);
     expect(mensagem.reply).toHaveBeenCalledWith({
       content: 'resposta',
       allowedMentions: { parse: [], repliedUser: true },
     });
+  });
+
+  it.each([
+    ['outra pessoa', { author: { id: 'bia', bot: false } }],
+    [
+      'quem perguntou, se mencionar alguém',
+      { mentions: { ...semMencao, users: new Map([['bia', {}]]) } },
+    ],
+    ['quem perguntou, num tópico que o bot não abriu', { channel: { ...topico, ownerId: 'ana' } }],
+  ])('no tópico, sem menção ao bot, ignora %s', async (_, extra) => {
+    topico.fetchStarterMessage.mockResolvedValue(criarMensagem());
+    await aoReceberMensagem(
+      criarMensagem({ channel: topico, channelId: 'topico', mentions: semMencao, ...extra }),
+    );
+    expect(claude).not.toHaveBeenCalled();
+  });
+
+  it('aceita a menção ao cargo do bot', async () => {
+    const mentions = { ...semMencao, roles: new Map([['cargo-do-bot', {}]]) };
+    await aoReceberMensagem(criarMensagem({ content: '<@&cargo-do-bot> oi', mentions }));
+    expect(claude).toHaveBeenCalledWith('oi', []);
   });
 
   it('em outro canal só dá a dica, sem chamar a API', async () => {
@@ -138,7 +172,7 @@ describe('perguntas', () => {
   it.each([
     ['de bots', { author: { id: 'x', bot: true } }],
     ['em DM', { guildId: null }],
-    ['sem menção', { mentions: { users: new Map() } }],
+    ['sem menção', { mentions: semMencao }],
   ])('ignora mensagens %s', async (_, extra) => {
     const mensagem = criarMensagem(extra);
     await aoReceberMensagem(mensagem);
