@@ -6,6 +6,7 @@ export default tseslint.config(
   { ignores: ['**/dist/', '**/node_modules/', 'data/', 'server/drizzle/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
   {
     files: ['server/**/*.ts'],
     languageOptions: { parserOptions: { projectService: true } },
