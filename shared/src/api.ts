@@ -17,3 +17,14 @@ export interface ItemAuditoria {
 }
 
 export type PaginaAuditoria = Pagina<ItemAuditoria>;
+
+export interface ConteudoAtual {
+  chave: string;
+  texto: string;
+  autorNome: string;
+  criadoEm: string;
+}
+
+export interface VersaoConteudo extends ConteudoAtual {
+  id: number;
+}
