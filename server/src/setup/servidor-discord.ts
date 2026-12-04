@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   AutoModerationActionType as AcaoAutomod,
   AutoModerationRuleEventType,
@@ -275,9 +276,10 @@ export function criarServidorDiscord(
       .sort((a, b) => a.comparePositionTo(b))
       .map((r) => r.id);
     const desejados = nomes.map(idDoCargo).reverse();
-    await guild.roles.setPositions(
-      reordenar(atuais, desejados).map((role, i) => ({ role, position: i + 1 })),
-    );
+    const ordem = reordenar(atuais, desejados);
+    // New roles can share the bot's position, and Discord then refuses any renumbering.
+    if (isDeepStrictEqual(ordem, atuais)) return;
+    await guild.roles.setPositions(ordem.map((role, i) => ({ role, position: i + 1 })));
   }
 
   async function ordenarCanais(categoria: string | null, nomes: string[]) {

@@ -106,6 +106,11 @@ async function principal() {
               '    Ative em Configurações do servidor > Ativar Comunidade e rode o script de novo.',
             );
           }
+          if (passo.tipo === 'ordem-cargos') {
+            console.error(
+              `    Em Configurações do servidor > Cargos, deixe o cargo do bot no topo e, abaixo dele: ${passo.nomes.join(', ')}.`,
+            );
+          }
           return;
         }
         feitos.push(passo.titulo);
