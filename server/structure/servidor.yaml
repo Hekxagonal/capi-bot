@@ -1,0 +1,90 @@
+servidor:
+  nivel_verificacao: medio            # conta com mais de 5 minutos
+  filtro_conteudo: todos_os_membros
+  notificacoes_padrao: so_mencoes
+  canal_regras: regras
+  canal_atualizacoes_comunidade: org-geral
+  descricao: >
+    Comunidade independente em português para quem constrói com o Claude:
+    Claude Code, API, MCP e agentes. Sem vínculo oficial com a Anthropic.
+
+# Do mais alto para o mais baixo. O cargo do bot fica acima de todos.
+cargos:
+  - { nome: Organização,   cor: "#d97757", separado: true, permissoes: [Administrator] }
+  - { nome: Moderação,     cor: "#5865f2", separado: true, permissoes: [ManageMessages, ManageThreads, ModerateMembers, ViewAuditLog] }
+  - { nome: Palestrante,   cor: "#57f287", permissoes: [] }
+  - { nome: Builder,       cor: "#fee75c", separado: true, permissoes: [] }
+  - { nome: Avançado,      permissoes: [] }
+  - { nome: Intermediário, permissoes: [] }
+  - { nome: Iniciante,     permissoes: [] }
+  - { nome: Membro,        permissoes: [] }
+
+# Modelos de acesso usados pelos canais
+acessos:
+  publico:          { todos: [ver, escrever] }
+  somente_leitura:  { todos: [ver], Organização: [ver, escrever] }   # o bot escreve por ser administrador
+  palco:            { todos: [ver, conectar], Palestrante: [falar] }
+  privado_org:      { todos: [], Organização: [ver, escrever], Moderação: [ver, escrever] }
+  privado_bot:      { todos: [], Organização: [ver] }                # só o bot escreve
+
+categorias:
+  - nome: Início
+    canais:
+      - { nome: boas-vindas,  tipo: texto,    acesso: somente_leitura }
+      - { nome: regras,       tipo: texto,    acesso: somente_leitura }
+      - { nome: anúncios,     tipo: anuncios, acesso: somente_leitura }
+      - { nome: apresente-se, tipo: texto,    acesso: publico }
+  - nome: Comunidade
+    canais:
+      - { nome: geral,     tipo: texto, acesso: publico }
+      - { nome: off-topic, tipo: texto, acesso: publico }
+      - { nome: vagas-e-oportunidades, tipo: forum, acesso: publico, tags: [Vaga, Freela, Parceria] }
+  - nome: Construindo com Claude
+    canais:
+      - { nome: claude-code,        tipo: texto, acesso: publico }
+      - { nome: mcp-e-integrações,  tipo: texto, acesso: publico }
+      - { nome: api-e-sdk,          tipo: texto, acesso: publico }
+      - { nome: agentes,            tipo: texto, acesso: publico }
+      - { nome: ajuda,              tipo: forum, acesso: publico, tags: [Claude Code, API, MCP, Agentes, Resolvido] }
+      - { nome: mostre-seu-projeto, tipo: forum, acesso: publico, tags: [Claude Code, MCP, Agentes, App, Open source] }
+  - nome: Bot
+    canais:
+      - { nome: pergunte-ao-bot, tipo: texto, acesso: publico }
+  - nome: Eventos
+    canais:
+      - { nome: agenda,                 tipo: anuncios, acesso: somente_leitura }
+      - { nome: workshops-e-build-days, tipo: texto,    acesso: publico }
+      - { nome: Palco,                  tipo: palco,    acesso: palco }
+      - { nome: Sala de código,         tipo: voz,      acesso: publico }
+  - nome: Conteúdo
+    canais:
+      - { nome: materiais, tipo: forum, acesso: publico, tags: [Gravação, Slides, Artigo, Tutorial] }
+  - nome: Organização
+    privada: true
+    canais:
+      - { nome: org-geral,    tipo: texto, acesso: privado_org }
+      - { nome: org-eventos,  tipo: texto, acesso: privado_org }
+      - { nome: logs-do-bot,  tipo: texto, acesso: privado_bot }
+
+automod:
+  - { nome: Spam, tipo: spam, acao: bloquear }
+  - { nome: Excesso de menções, tipo: spam_de_mencoes, limite: 5, acao: [bloquear, castigo_10min] }
+  - { nome: Palavras ofensivas, tipo: lista_pronta, listas: [palavroes, ofensas], acao: bloquear }
+  - nome: Chaves de API
+    tipo: palavras
+    regex: ['sk-ant-[A-Za-z0-9_-]{20,}']
+    acao: [bloquear, alertar_em: logs-do-bot]
+    mensagem: "Sua mensagem parecia conter uma chave de API e foi bloqueada. Se ela é real, revogue no Console da Anthropic agora."
+
+mensagens_fixas:
+  regras: |
+    **Bem-vindo ao Claude Builders Brasil!**
+    Comunidade independente, sem vínculo oficial com a Anthropic.
+
+    1. Respeito sempre. Sem ataques, preconceito ou assédio.
+    2. Sem spam e sem autopromoção fora de #mostre-seu-projeto e #vagas-e-oportunidades.
+    3. Nunca poste chaves de API, tokens ou senhas, nem em print.
+    4. Use o canal certo. Dúvida vai para #ajuda, junto com o que você já tentou.
+    5. Nada de conteúdo ilegal, pirataria ou uso da IA para causar dano.
+    6. Compartilhe o que aprender. Resolveu? Conte como e marque a tag Resolvido.
+    7. A moderação pode remover mensagens e aplicar castigo quando necessário.
