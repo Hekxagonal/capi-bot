@@ -1,0 +1,65 @@
+import { criarAutorizador } from './auth/autorizar';
+import { criarComandosDeAdministracao } from './bot/administracao';
+import type { Comando } from './bot/comandos';
+import { criarComandoEvento } from './bot/eventos';
+import { criarPerguntas } from './bot/perguntas';
+import { criarAnthropic, criarClaude } from './claude/cliente';
+import { configuracoesPadrao, type Ambiente } from './config';
+import type { Banco } from './db';
+import { criarLimites } from './limits/limites';
+import type { Logger } from './logger';
+import { criarAuditoria } from './services/auditoria';
+import { criarConfiguracoes } from './services/configuracoes';
+import { criarConteudo } from './services/conteudo';
+import { criarEventos, type AgendaDiscord } from './services/eventos';
+import { criarUso } from './services/uso';
+
+interface Ponte {
+  buscarCargos: (usuarioId: string) => Promise<string[] | null>;
+  avisar: (texto: string) => void;
+  agenda: AgendaDiscord;
+}
+
+/** Wires everything together. The bot and the dashboard share these same services. */
+export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte: Ponte) {
+  const { avisar, agenda, buscarCargos } = ponte;
+  const autorizador = criarAutorizador({
+    buscarCargos,
+    cargos: { organizacao: env.CARGO_ORGANIZACAO_ID, moderacao: env.CARGO_MODERACAO_ID },
+    logger,
+    avisar,
+  });
+  const auditoria = criarAuditoria(db, avisar);
+  const configuracoes = criarConfiguracoes(db, auditoria, configuracoesPadrao(env));
+  const conteudo = criarConteudo(db, auditoria);
+  const uso = criarUso(db, auditoria, configuracoes.obter);
+  const eventos = criarEventos({ db, agenda, auditoria, logger });
+  const limites = criarLimites({
+    db,
+    modelo: env.CLAUDE_MODEL,
+    configuracoes: configuracoes.obter,
+    avisar,
+  });
+  const perguntas = criarPerguntas({
+    autorizador,
+    limites,
+    claude: criarClaude({
+      anthropic: criarAnthropic(env.ANTHROPIC_API_KEY),
+      modelo: env.CLAUDE_MODEL,
+      configuracoes: configuracoes.obter,
+      conteudo: conteudo.paraPrompt,
+    }),
+    canalId: env.CANAL_PERGUNTAS_ID,
+    guildId: env.DISCORD_GUILD_ID,
+    avisar,
+    logger,
+  });
+  const comandos: Comando[] = [
+    perguntas.comando,
+    criarComandoEvento(eventos),
+    ...criarComandosDeAdministracao(uso, configuracoes.obter),
+  ];
+  return { autorizador, auditoria, configuracoes, conteudo, uso, eventos, perguntas, comandos };
+}
+
+export type Aplicacao = ReturnType<typeof montarAplicacao>;

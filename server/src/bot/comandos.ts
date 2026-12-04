@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 import type { Autorizador, Nivel } from '../auth/autorizar';
 import type { Logger } from '../logger';
+import { ErroDeUso } from '../services/erro';
 
 export interface Acao {
   nivel: Nivel;
@@ -60,6 +61,7 @@ export function criarTratadorDeInteracoes({ comandos, autorizar, guildId, logger
       if (interacao.isAutocomplete()) await acao.autocompletar?.(interacao);
       else await acao.executar(interacao);
     } catch (err) {
+      if (err instanceof ErroDeUso) return await responder(err.message);
       logger.error({ err, comando: nome }, 'Falha ao executar comando');
       await responder('Algo deu errado por aqui. Tente de novo em alguns minutos.').catch(() => {});
     }
