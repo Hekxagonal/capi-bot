@@ -1,0 +1,18 @@
+services:
+  bot:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_PATH: /app/data/bot.db
+    ports:
+      # Só nesta máquina. Quem recebe a internet é o proxy reverso com HTTPS.
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - dados:/app/data
+
+volumes:
+  dados:

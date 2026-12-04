@@ -87,7 +87,7 @@ async function principal() {
     const pendentes = passosParaAplicar(passos, opcoes.atualizar);
     if (!opcoes.aplicar) {
       console.log(`\nSimulação: nada foi alterado. ${pendentes.length} item(ns) para aplicar.`);
-      if (pendentes.length) console.log('Para aplicar, rode de novo com --aplicar.');
+      if (pendentes.length) console.log('Para aplicar: npm run setup-servidor "--" --aplicar');
     } else if (!pendentes.length) {
       console.log('\nNada para aplicar.');
     } else if (!(await confirmar(estado.nome))) {
