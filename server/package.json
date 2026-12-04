@@ -1,0 +1,39 @@
+{
+  "name": "@cbb/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "node build.mjs",
+    "start": "node dist/index.js",
+    "setup-servidor": "tsx src/setup-servidor.ts",
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.7",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@cbb/shared": "^1.0.0",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/oauth2": "^8.3.2",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/secure-session": "^8.4.2",
+    "@fastify/static": "^11.0.0",
+    "better-sqlite3": "^13.2.0",
+    "dayjs": "^1.11.23",
+    "discord.js": "^14.28.1",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "node-cron": "^4.6.0",
+    "pino": "^10.4.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

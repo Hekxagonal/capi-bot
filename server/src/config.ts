@@ -1,0 +1,108 @@
+import { existsSync } from 'node:fs';
+import { configuracoesSchema, type Configuracoes } from '@cbb/shared';
+import { z } from 'zod';
+import { caminhoServidor } from './paths';
+
+export interface Preco {
+  entrada: number;
+  saida: number;
+  escritaCache: number;
+  leituraCache: number;
+}
+
+/** US$ per million tokens. To use another model, add its prices here first. */
+export const PRECOS: Record<string, Preco> = {
+  // Prompts of up to 100k tokens. The bot caps prompts well below that.
+  'claude-haiku-5-5': { entrada: 0.1, saida: 0.5, escritaCache: 0.125, leituraCache: 0.01 },
+};
+
+const id = z.string().regex(/^\d{17,20}$/, 'deve ser um ID do Discord (17 a 20 dígitos)');
+const segredo = z.string().min(1);
+const booleano = z.enum(['true', 'false']).transform((v) => v === 'true');
+
+const basicoSchema = z.object({
+  DISCORD_TOKEN: segredo,
+  DISCORD_GUILD_ID: id,
+  DATABASE_PATH: z.string().default(caminhoServidor('../data/bot.db')),
+  LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+});
+
+const ambienteSchema = basicoSchema.extend({
+  DISCORD_CLIENT_ID: id,
+  DISCORD_CLIENT_SECRET: segredo,
+  ANTHROPIC_API_KEY: segredo,
+  SESSION_SECRET: z.string().min(32, 'use pelo menos 32 caracteres'),
+  PUBLIC_URL: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
+
+  CARGO_ORGANIZACAO_ID: id,
+  CARGO_MODERACAO_ID: id,
+  CANAL_PERGUNTAS_ID: id,
+  CANAL_BOAS_VINDAS_ID: id,
+  CANAL_AGENDA_ID: id,
+  CANAL_LOGS_ID: id,
+  CANAL_PALCO_ID: id,
+  CANAL_SALA_DE_CODIGO_ID: id,
+
+  CLAUDE_MODEL: z
+    .string()
+    .default('claude-haiku-5-5')
+    .refine((m) => m in PRECOS, 'modelo sem preço cadastrado em server/src/config.ts'),
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().default(3000),
+  TRUST_PROXY: booleano.default(false),
+  PAINEL_MODERACAO_LEITURA: booleano.default(false),
+
+  PERGUNTAS_POR_DIA: z.coerce.number().default(20),
+  INTERVALO_SEGUNDOS: z.coerce.number().default(10),
+  TETO_DIARIO_USD: z.coerce.number().default(1),
+  MAX_TOKENS: z.coerce.number().default(600),
+  TAMANHO_HISTORICO: z.coerce.number().default(6),
+  TETO_TOKENS_PROMPT: z.coerce.number().default(20_000),
+});
+
+export type Ambiente = z.infer<typeof ambienteSchema>;
+export type AmbienteBasico = z.infer<typeof basicoSchema>;
+
+function validar<T extends z.ZodType>(schema: T, env: NodeJS.ProcessEnv): z.infer<T> {
+  // An empty line copied from .env.example counts as "not set".
+  const preenchidas = Object.fromEntries(Object.entries(env).filter(([, v]) => v?.trim()));
+  const resultado = schema.safeParse(preenchidas);
+  if (resultado.success) return resultado.data;
+  const problemas = resultado.error.issues.map(({ path, message }) => {
+    const nome = path.join('.');
+    return `  - ${nome}: ${nome in preenchidas ? message : 'não preenchida'}`;
+  });
+  throw new Error(`Configuração inválida. Confira o arquivo .env:\n${problemas.join('\n')}`);
+}
+
+export const lerAmbiente = (env: NodeJS.ProcessEnv): Ambiente => validar(ambienteSchema, env);
+/** The setup script runs before the channel and role IDs exist, so it needs less. */
+export const lerAmbienteBasico = (env: NodeJS.ProcessEnv): AmbienteBasico =>
+  validar(basicoSchema, env);
+
+export function configuracoesPadrao(env: Ambiente): Configuracoes {
+  const resultado = configuracoesSchema.safeParse({
+    perguntasPorDia: env.PERGUNTAS_POR_DIA,
+    intervaloSegundos: env.INTERVALO_SEGUNDOS,
+    tetoDiarioUsd: env.TETO_DIARIO_USD,
+    maxTokens: env.MAX_TOKENS,
+    tamanhoHistorico: env.TAMANHO_HISTORICO,
+    tetoTokensPrompt: env.TETO_TOKENS_PROMPT,
+  });
+  if (resultado.success) return resultado.data;
+  throw new Error(`Limites inválidos no .env:\n${z.prettifyError(resultado.error)}`);
+}
+
+export function segredosDe(env: Partial<Ambiente>): string[] {
+  return [
+    env.DISCORD_TOKEN,
+    env.DISCORD_CLIENT_SECRET,
+    env.ANTHROPIC_API_KEY,
+    env.SESSION_SECRET,
+  ].filter((s) => s !== undefined);
+}
+
+export function carregarArquivoEnv() {
+  const arquivo = caminhoServidor('../.env');
+  if (existsSync(arquivo)) process.loadEnvFile(arquivo);
+}
