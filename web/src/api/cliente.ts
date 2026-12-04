@@ -1,0 +1,44 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { App } from 'antd';
+
+export class ErroApi extends Error {
+  constructor(
+    readonly status: number,
+    mensagem: string,
+  ) {
+    super(mensagem);
+  }
+}
+
+export async function pedir<T>(url: string, method = 'GET', corpo?: unknown): Promise<T> {
+  const resposta = await fetch(url, {
+    method,
+    ...(corpo === undefined
+      ? {}
+      : { body: JSON.stringify(corpo), headers: { 'Content-Type': 'application/json' } }),
+  });
+  if (resposta.status === 204) return undefined as T;
+  const dados: unknown = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    const { erro } = (dados ?? {}) as { erro?: string };
+    throw new ErroApi(resposta.status, erro ?? 'Não foi possível falar com o servidor.');
+  }
+  return dados as T;
+}
+
+/** Numbers and charts refresh by themselves. Screens with forms do not use this. */
+export const AO_VIVO = { refetchInterval: 30_000 };
+
+/** A change: shows the result and refreshes every screen that may depend on it. */
+export function useAcao<T>(executar: (dados: T) => Promise<unknown>, sucesso: string) {
+  const { message } = App.useApp();
+  const consultas = useQueryClient();
+  return useMutation({
+    mutationFn: executar,
+    onSuccess: async () => {
+      void message.success(sucesso);
+      await consultas.invalidateQueries();
+    },
+    onError: (erro) => void message.error(erro.message),
+  });
+}

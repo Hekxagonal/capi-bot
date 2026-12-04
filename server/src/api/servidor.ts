@@ -55,21 +55,18 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
   await registrarLogin(servidor, env);
   registrarRotas(servidor, app, env);
 
+  servidor.setNotFoundHandler((_req, reply) => reply.code(404).send({ erro: 'Não encontrado.' }));
   const painel = caminhoServidor('../web/dist');
-  const temPainel = existsSync(painel);
-  if (temPainel) {
+  if (existsSync(painel)) {
+    const publico = { config: { nivel: 'publico' as const } };
     await servidor.register(estaticos, { root: painel, serve: false });
-    servidor.get<{ Params: { '*': string } }>(
-      '/*',
-      { config: { nivel: 'publico' } },
-      (req, reply) => reply.sendFile(req.params['*'] || 'index.html'),
+    servidor.get<{ Params: { '*': string } }>('/assets/*', publico, (req, reply) =>
+      reply.sendFile(`assets/${req.params['*']}`),
+    );
+    // Any other address is a dashboard page, resolved in the browser.
+    servidor.get('/*', publico, (req, reply) =>
+      /^\/(api|auth)\//.test(req.url) ? reply.callNotFound() : reply.sendFile('index.html'),
     );
   }
-  servidor.setNotFoundHandler((req, reply) => {
-    const pagina = req.method === 'GET' && !/^\/(api|auth)\//.test(req.url);
-    // Dashboard routes such as /eventos are resolved in the browser.
-    if (temPainel && pagina) return reply.code(200).sendFile('index.html');
-    return reply.code(404).send({ erro: 'Não encontrado.' });
-  });
   return servidor;
 }
