@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2023", "DOM"], "allowJs": true, "types": [] },
+  "include": ["src/video", "privado/videos", "remotion.config.ts"]
+}
