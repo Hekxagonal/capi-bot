@@ -9,10 +9,11 @@ O motor é público. O conteúdo feito com ele é privado e fica em `privado/`, 
 | Configuração e este arquivo                            | `canvas/`: cópia dos posts montados                       |
 |                                                        | `publico/`: áudios e imagens usados nos vídeos            |
 |                                                        | `saida/`: imagens e vídeos gerados                        |
-|                                                        | `PLANO.md`: regras de criação, formatos e próximas etapas |
+|                                                        | `PLANO.md`: estratégia, formatos e próximas etapas        |
 
 ## Regras
 
+- Para desenhar, use a skill `pixel-art`, em `.claude/skills/pixel-art/`, que também fica fora do git. Ela tem as regras de criação e o processo de revisão.
 - Antes de criar uma peça, leia `privado/PLANO.md`, se existir.
 - Todo código, texto, imagem ou vídeo de uma peça vai em `privado/`. Em `src/` só entra o que serve para qualquer peça.
 - Nunca use `git add -f` em `privado/` nem tire a pasta do `.gitignore`.
@@ -35,3 +36,5 @@ A pasta `privado/` não vem junto. Crie:
 
 - `privado/desenhos/index.mjs`: desenha com `Grade` e grava com `salvarPng`, ambos de `src/`.
 - `privado/videos/index.ts`: chama `registerRoot` do Remotion com as suas composições.
+
+A skill `pixel-art` também não vem junto, porque fica em `.claude/`.

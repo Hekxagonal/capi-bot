@@ -2,6 +2,7 @@ import {
   bloqueioSchema,
   configuracoesSchema,
   eventoSchema,
+  presetSchema,
   restaurarConteudoSchema,
   salvarConteudoSchema,
   type Sessao,
@@ -23,7 +24,7 @@ const filtroUsoSchema = z.object({
 });
 
 export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: Ambiente) {
-  const { autorizador, auditoria, configuracoes, conteudo, uso, eventos } = app;
+  const { autorizador, auditoria, configuracoes, conteudo, presets, uso, eventos } = app;
   const ver = {
     config: {
       nivel: env.PAINEL_MODERACAO_LEITURA ? ('moderacao' as const) : ('organizacao' as const),
@@ -71,6 +72,15 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   servidor.put('/api/configuracoes', editar, async (req) =>
     configuracoes.salvar(configuracoesSchema.parse(req.body), autorDaSessao(req)),
   );
+
+  servidor.get('/api/presets', ver, async () => presets.listar());
+  servidor.put('/api/presets', editar, async (req) =>
+    presets.salvar(presetSchema.parse(req.body), autorDaSessao(req)),
+  );
+  servidor.delete('/api/presets/:id', editar, async (req, reply) => {
+    presets.excluir(idSchema.parse(req.params).id, autorDaSessao(req));
+    return reply.code(204).send();
+  });
 
   servidor.get('/api/conteudo', ver, async () => conteudo.listar());
   servidor.get('/api/conteudo/versoes', ver, async (req) =>

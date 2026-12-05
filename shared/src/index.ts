@@ -7,5 +7,6 @@ export * from './configuracoes';
 export * from './conteudo';
 export * from './eventos';
 export * from './membros';
+export * from './pixel-art';
 export * from './sessao';
 export * from './uso';

@@ -25,7 +25,12 @@ async function preparar(extra: object = {}) {
     const dados = servidor.createSecureSession({ usuario: { id, nome: 'Ana', avatar: null } });
     return { sessao: servidor.encodeSecureSession(dados) };
   };
-  const pedir = (method: 'GET' | 'PUT' | 'POST', url: string, quem?: string, payload?: object) =>
+  const pedir = (
+    method: 'GET' | 'PUT' | 'POST' | 'DELETE',
+    url: string,
+    quem?: string,
+    payload?: object,
+  ) =>
     servidor.inject({
       method,
       url,
@@ -105,6 +110,40 @@ describe('login', () => {
     expect(destino.searchParams.get('scope')).toBe('identify');
     const volta = await servidor.inject('/auth/discord/callback?code=x&state=falso');
     expect(volta.headers.location).toBe('/?login=falhou');
+  });
+});
+
+describe('presets de pixel art', () => {
+  const ajustes = {
+    paleta: 'foto',
+    cores: 16,
+    pontilhado: 50,
+    suavizacao: 0,
+    contorno: 0,
+    brilho: 0,
+    contraste: 0,
+    saturacao: 0,
+  };
+
+  it('salvam, atualizam pelo nome e excluem', async () => {
+    const { pedir, app } = await preparar();
+    const { id } = (await pedir('PUT', '/api/presets', ORG, { nome: 'Meme', ajustes })).json();
+    await pedir('PUT', '/api/presets', ORG, { nome: 'Meme', ajustes: { ...ajustes, cores: 8 } });
+    expect(app.presets.listar()).toEqual([{ id, nome: 'Meme', ajustes: { ...ajustes, cores: 8 } }]);
+    expect((await pedir('DELETE', `/api/presets/${id}`, ORG)).statusCode).toBe(204);
+    expect(app.presets.listar()).toEqual([]);
+  });
+
+  it('nunca aceitam a imagem', async () => {
+    const { pedir, app } = await preparar();
+    const imagem = 'data:image/png;base64,AAAA';
+    for (const dados of [
+      { nome: 'Meme', ajustes, imagem },
+      { nome: 'Meme', ajustes: { ...ajustes, imagem } },
+    ]) {
+      expect((await pedir('PUT', '/api/presets', ORG, dados)).statusCode).toBe(400);
+    }
+    expect(app.presets.listar()).toEqual([]);
   });
 });
 

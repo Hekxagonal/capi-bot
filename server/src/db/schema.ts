@@ -1,3 +1,4 @@
+import type { AjustesPixelArt } from '@cbb/shared';
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const criadoEm = () => integer('criado_em', { mode: 'timestamp_ms' }).notNull();
@@ -88,6 +89,13 @@ export const auditoria = sqliteTable('auditoria', {
   alvo: text('alvo').notNull(),
   antes: text('antes', { mode: 'json' }),
   depois: text('depois', { mode: 'json' }),
+});
+
+/** Pixel art filter settings. The images stay in the browser and are never stored. */
+export const presets = sqliteTable('presets', {
+  id: idAuto(),
+  nome: text('nome').notNull().unique(),
+  ajustes: text('ajustes', { mode: 'json' }).$type<AjustesPixelArt>().notNull(),
 });
 
 /** Messages posted once by the setup script, such as the rules. */

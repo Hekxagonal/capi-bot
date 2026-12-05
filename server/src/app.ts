@@ -12,6 +12,7 @@ import { criarAuditoria } from './services/auditoria';
 import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
+import { criarPresets } from './services/presets';
 import { criarUso } from './services/uso';
 
 interface Ponte {
@@ -32,6 +33,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const auditoria = criarAuditoria(db, avisar);
   const configuracoes = criarConfiguracoes(db, auditoria, configuracoesPadrao(env));
   const conteudo = criarConteudo(db, auditoria);
+  const presets = criarPresets(db, auditoria);
   const uso = criarUso(db, auditoria, configuracoes.obter);
   const eventos = criarEventos({ db, agenda, auditoria, logger });
   const limites = criarLimites({
@@ -59,7 +61,17 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     criarComandoEvento(eventos),
     ...criarComandosDeAdministracao(uso, configuracoes.obter),
   ];
-  return { autorizador, auditoria, configuracoes, conteudo, uso, eventos, perguntas, comandos };
+  return {
+    autorizador,
+    auditoria,
+    configuracoes,
+    conteudo,
+    presets,
+    uso,
+    eventos,
+    perguntas,
+    comandos,
+  };
 }
 
 export type Aplicacao = ReturnType<typeof montarAplicacao>;

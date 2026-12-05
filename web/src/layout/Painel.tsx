@@ -15,6 +15,7 @@ import {
   LuCalendarDays,
   LuFileText,
   LuHistory,
+  LuImage,
   LuLayoutDashboard,
   LuListChecks,
   LuMoon,
@@ -64,6 +65,12 @@ const PAGINAS = [
     nome: 'Conteúdo',
     icone: <LuFileText />,
     Pagina: lazy(() => import('../pages/Conteudo')),
+  },
+  {
+    caminho: '/pixel-art',
+    nome: 'Pixel art',
+    icone: <LuImage />,
+    Pagina: lazy(() => import('../pages/PixelArt')),
   },
   {
     caminho: '/auditoria',
