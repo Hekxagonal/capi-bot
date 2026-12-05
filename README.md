@@ -134,7 +134,20 @@ npm start
 
 No tópico, quem fez a pergunta continua a conversa **sem mencionar o bot**. As outras pessoas precisam mencioná-lo.
 
-Por causa do Message Content Intent, o Discord entrega ao bot as mensagens de todos os canais. O código só usa o texto das que são dirigidas a ele em #pergunte-ao-bot e nos tópicos desse canal.
+Por causa do Message Content Intent, o Discord entrega ao bot as mensagens de todos os canais. O texto de todas passa pelos filtros de moderação (abaixo); para responder, o bot só usa as que são dirigidas a ele em #pergunte-ao-bot e nos tópicos desse canal.
+
+## Moderação
+
+A página **Moderação** do painel controla filtros que o bot aplica em toda mensagem do servidor, inclusive nas editadas. Conteúdo adulto fica com o filtro do próprio Discord.
+
+- Cada filtro é uma lista de termos (ignora acentos e maiúsculas, pega só a palavra inteira, com um mínimo de termos diferentes) ou uma expressão regular.
+- **Remover na hora:** o bot apaga a mensagem e pode avisar o autor por DM. Fica guardada por 30 dias.
+- **Mandar para revisão:** a mensagem continua no ar e entra na fila de revisão. Fica guardada por 60 dias.
+- Na fila, a Organização ignora (falso positivo), apaga a mensagem, suspende (castigo do Discord, de 10 minutos a 28 dias) ou bane. Organização e Moderação nunca são suspensas nem banidas pelo painel.
+- A contagem de ocorrências por pessoa não diminui quando as ocorrências antigas são apagadas.
+- Filtros marcados como "ocultar o trecho" cortam o que bateu antes de guardar, para que uma chave de API vazada não fique no banco.
+
+Vêm três filtros prontos: chave de API da Anthropic (remove e avisa por DM), anúncio de venda e cobrança (vão para revisão). Use "Testar uma mensagem" para ajustar os termos sem esperar alguém postar.
 
 ## Variáveis de ambiente
 
@@ -190,7 +203,7 @@ Se outros segredos também vazaram, troque o **Client Secret** em **OAuth2**, a 
 
 ### Por que Administrador
 
-Foi uma escolha consciente, para o script conseguir montar o servidor. Para o dia a dia do bot, bastariam: **Ver canais**, **Enviar mensagens** (também em tópicos), **Criar tópicos**, **Ver histórico de mensagens** e **Gerenciar eventos**. Para reduzir depois da montagem, troque as permissões do cargo do bot e libere para ele os canais em que só a Organização escreve.
+Foi uma escolha consciente, para o script conseguir montar o servidor. Para o dia a dia do bot, bastariam: **Ver canais**, **Enviar mensagens** (também em tópicos), **Criar tópicos**, **Ver histórico de mensagens** e **Gerenciar eventos**, mais **Gerenciar mensagens**, **Castigar membros** e **Banir membros** para a moderação. O cargo do bot precisa ficar acima dos cargos de quem ele vai suspender ou banir. Para reduzir depois da montagem, troque as permissões do cargo do bot e libere para ele os canais em que só a Organização escreve.
 
 ### Como o código se protege
 
@@ -198,8 +211,8 @@ Foi uma escolha consciente, para o script conseguir montar o servidor. Para o di
 - O cargo é conferido de novo a cada ação, com cache de no máximo 60 segundos.
 - O Claude não tem ferramentas: só devolve texto, que nunca vira ação no servidor.
 - Nenhuma mensagem do bot consegue marcar `@everyone`, `@here` ou cargos.
-- Não existe função para apagar canais ou cargos, expulsar, banir ou mudar cargos de membros.
-- Os logs guardam só metadados das perguntas, nunca o texto.
+- Não existe função para apagar canais ou cargos, expulsar ou mudar cargos de membros. Suspender e banir só existem no painel, para a Organização, a partir de uma ocorrência, e nunca contra a equipe.
+- Os logs guardam só metadados das perguntas, nunca o texto. O texto guardado é só o das mensagens pegas por um filtro, e por tempo limitado.
 
 ## Contribuir
 

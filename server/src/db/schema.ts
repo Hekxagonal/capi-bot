@@ -1,4 +1,4 @@
-import type { AjustesPixelArt } from '@cbb/shared';
+import type { AcaoRegistrada, AjustesPixelArt } from '@cbb/shared';
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const criadoEm = () => integer('criado_em', { mode: 'timestamp_ms' }).notNull();
@@ -102,4 +102,58 @@ export const presets = sqliteTable('presets', {
 export const mensagensFixas = sqliteTable('mensagens_fixas', {
   canal: text('canal').primaryKey(),
   mensagemId: text('mensagem_id').notNull(),
+});
+
+/** Moderation filters, checked on every message in the server. */
+export const filtros = sqliteTable('filtros', {
+  id: idAuto(),
+  criadoEm: criadoEm(),
+  nome: text('nome').notNull(),
+  tipo: text('tipo', { enum: ['termos', 'regex'] }).notNull(),
+  termos: text('termos', { mode: 'json' }).$type<string[]>().notNull(),
+  minimoTermos: integer('minimo_termos').notNull().default(1),
+  padrao: text('padrao').notNull().default(''),
+  acao: text('acao', { enum: ['remover', 'revisar'] }).notNull(),
+  ativo: integer('ativo', { mode: 'boolean' }).notNull().default(true),
+  ignorarEquipe: integer('ignorar_equipe', { mode: 'boolean' }).notNull().default(true),
+  sensivel: integer('sensivel', { mode: 'boolean' }).notNull().default(false),
+  mensagemAoAutor: text('mensagem_ao_autor').notNull().default(''),
+});
+
+/** Messages caught by a filter. Deleted when expira_em passes. */
+export const ocorrencias = sqliteTable(
+  'ocorrencias',
+  {
+    id: idAuto(),
+    criadoEm: criadoEm(),
+    expiraEm: integer('expira_em', { mode: 'timestamp_ms' }).notNull(),
+    usuarioId: text('usuario_id').notNull(),
+    usuarioNome: text('usuario_nome').notNull(),
+    canalId: text('canal_id').notNull(),
+    canalNome: text('canal_nome').notNull(),
+    mensagemId: text('mensagem_id').notNull(),
+    /** Already masked when a sensitive filter matched. */
+    conteudo: text('conteudo').notNull(),
+    filtros: text('filtros', { mode: 'json' }).$type<string[]>().notNull(),
+    origem: text('origem', { enum: ['automatica', 'revisao'] }).notNull(),
+    pendente: integer('pendente', { mode: 'boolean' }).notNull(),
+    mensagemApagada: integer('mensagem_apagada', { mode: 'boolean' }).notNull(),
+    acoes: text('acoes', { mode: 'json' }).$type<AcaoRegistrada[]>().notNull(),
+  },
+  (t) => [
+    index('ocorrencias_lista').on(t.origem, t.pendente, t.id),
+    index('ocorrencias_usuario').on(t.usuarioId),
+    index('ocorrencias_mensagem').on(t.mensagemId),
+    index('ocorrencias_expira').on(t.expiraEm),
+  ],
+);
+
+/** Running count per person. Unlike the occurrences, it is never deleted. */
+export const contagemOcorrencias = sqliteTable('contagem_ocorrencias', {
+  usuarioId: text('usuario_id').primaryKey(),
+  nome: text('nome').notNull(),
+  total: integer('total').notNull().default(0),
+  removidas: integer('removidas').notNull().default(0),
+  revisoes: integer('revisoes').notNull().default(0),
+  ultimaEm: integer('ultima_em', { mode: 'timestamp_ms' }).notNull(),
 });

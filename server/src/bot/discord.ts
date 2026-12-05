@@ -10,7 +10,9 @@ import {
 } from 'discord.js';
 import type { Ambiente } from '../config';
 import type { Logger } from '../logger';
+import { ErroDeUso } from '../services/erro';
 import type { AgendaDiscord } from '../services/eventos';
+import type { ModeracaoDiscord } from '../services/moderacao';
 import { LIMITE_DISCORD, SEM_MENCOES } from './mensagens';
 
 const codigo = (err: unknown) => (err instanceof DiscordAPIError ? err.code : null);
@@ -91,5 +93,48 @@ export function criarPonteDiscord(
     },
   };
 
-  return { buscarCargos, avisar, agenda };
+  /** Errors the moderator can understand and act on become a message in the dashboard. */
+  async function moderar(acao: () => Promise<unknown>) {
+    try {
+      await acao();
+    } catch (err) {
+      switch (codigo(err)) {
+        case RESTJSONErrorCodes.MissingPermissions:
+        case RESTJSONErrorCodes.MissingAccess:
+          throw new ErroDeUso(
+            'O bot não tem permissão para isso. O cargo dele precisa ficar acima do cargo da pessoa.',
+          );
+        case RESTJSONErrorCodes.UnknownMember:
+          throw new ErroDeUso('Essa pessoa não está mais no servidor.');
+        case RESTJSONErrorCodes.UnknownUser:
+          throw new ErroDeUso('Essa conta não existe mais no Discord.');
+        default:
+          throw err;
+      }
+    }
+  }
+
+  const moderacao: ModeracaoDiscord = {
+    async apagarMensagem(canalId, mensagemId) {
+      const canal = await cliente.channels.fetch(canalId).catch(() => null);
+      if (!canal?.isTextBased()) throw new ErroDeUso('O canal dessa mensagem não existe mais.');
+      try {
+        await moderar(() => canal.messages.delete(mensagemId));
+      } catch (err) {
+        // Someone already deleted it in Discord, which is what we wanted.
+        if (codigo(err) !== RESTJSONErrorCodes.UnknownMessage) throw err;
+      }
+    },
+    suspender: (usuarioId, ms, motivo) =>
+      moderar(async () =>
+        (await guild()).members.edit(usuarioId, {
+          communicationDisabledUntil: new Date(Date.now() + ms).toISOString(),
+          reason: motivo,
+        }),
+      ),
+    banir: (usuarioId, motivo) =>
+      moderar(async () => (await guild()).bans.create(usuarioId, { reason: motivo })),
+  };
+
+  return { buscarCargos, avisar, agenda, moderacao };
 }

@@ -7,6 +7,7 @@ import { criarBoasVindas } from './bot/boas-vindas';
 import { criarCliente, protegerServidor } from './bot/cliente';
 import { criarTratadorDeInteracoes, registrarComandos } from './bot/comandos';
 import { criarPonteDiscord } from './bot/discord';
+import { criarFiltroDeMensagens } from './bot/moderacao';
 import { carregarArquivoEnv, lerAmbiente, segredosDe } from './config';
 import { FUSO } from './datas';
 import { abrirBanco } from './db';
@@ -32,7 +33,21 @@ async function iniciar() {
 
   protegerServidor(cliente, env.DISCORD_GUILD_ID, logger);
   cliente.on(Events.Error, (err) => logger.error({ err }, 'Erro no cliente do Discord'));
-  cliente.on(Events.MessageCreate, seguro('perguntas', app.perguntas.aoReceberMensagem));
+  const filtro = criarFiltroDeMensagens({
+    moderacao: app.moderacao,
+    guildId: env.DISCORD_GUILD_ID,
+    cargosEquipe: [env.CARGO_ORGANIZACAO_ID, env.CARGO_MODERACAO_ID],
+  });
+  cliente.on(
+    Events.MessageCreate,
+    seguro('mensagem', async (mensagem) => {
+      // A removed message is not answered: it could be a leaked key or spam.
+      if (await filtro.verificar(mensagem)) return;
+      await app.perguntas.aoReceberMensagem(mensagem);
+    }),
+  );
+  const aoEditar = seguro('mensagem editada', filtro.verificar);
+  cliente.on(Events.MessageUpdate, (_, nova) => aoEditar(nova));
   cliente.on(
     Events.InteractionCreate,
     seguro(
@@ -62,6 +77,8 @@ async function iniciar() {
       logger.info({ bot: pronto.user.tag }, 'Conectado ao Discord');
       await registrarComandos(pronto, env.DISCORD_GUILD_ID, app.comandos);
       cron.schedule('* * * * *', () => app.eventos.enviarLembretes(), { noOverlap: true });
+      app.moderacao.limpar();
+      cron.schedule('0 4 * * *', () => app.moderacao.limpar(), { timezone: FUSO });
       cron.schedule('0 9 * * *', () => ponte.avisar(textoDoResumoDiario(app.uso)), {
         timezone: FUSO,
       });

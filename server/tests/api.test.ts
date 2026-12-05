@@ -19,6 +19,7 @@ async function preparar(extra: object = {}) {
     buscarCargos: async (id) => cargos[id] ?? null,
     avisar: () => {},
     agenda: agenda as never,
+    moderacao: {} as never,
   });
   const servidor = await criarServidorWeb(app, env, logger);
   const sessao = (id: string) => {
@@ -170,5 +171,34 @@ describe('alterações', () => {
     });
     expect(r.statusCode).toBe(200);
     expect(app.eventos.proximos()).toHaveLength(1);
+  });
+});
+
+describe('moderação no painel', () => {
+  it('lista os filtros padrão e só a Organização altera ou age', async () => {
+    const { pedir } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
+    const filtros = await pedir('GET', '/api/moderacao/filtros', MOD);
+    expect(filtros.statusCode).toBe(200);
+    expect(filtros.json<{ nome: string }[]>().map((f) => f.nome)).toEqual([
+      'Anúncio de venda',
+      'Chave de API da Anthropic',
+      'Cobrança',
+    ]);
+    const teste = await pedir('POST', '/api/moderacao/filtros/testar', MOD, {
+      texto: 'Vendo curso, R$ 30',
+    });
+    expect(teste.json()).toMatchObject({ acao: 'revisar' });
+    expect((await pedir('DELETE', '/api/moderacao/filtros/1', MOD)).statusCode).toBe(403);
+    expect(
+      (await pedir('POST', '/api/moderacao/ocorrencias/1/acao', MOD, { acao: 'ignorar' }))
+        .statusCode,
+    ).toBe(403);
+    expect(
+      (await pedir('POST', '/api/moderacao/ocorrencias/1/acao', ORG, { acao: 'ignorar' }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (await pedir('GET', '/api/moderacao/ocorrencias?aba=revisao', ORG)).json(),
+    ).toMatchObject({ total: 0 });
   });
 });

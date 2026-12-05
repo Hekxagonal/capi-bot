@@ -1,10 +1,14 @@
 import {
+  ABAS_OCORRENCIAS,
+  acaoOcorrenciaSchema,
   bloqueioSchema,
   configuracoesSchema,
   eventoSchema,
+  filtroSchema,
   presetSchema,
   restaurarConteudoSchema,
   salvarConteudoSchema,
+  testarFiltrosSchema,
   type Sessao,
 } from '@cbb/shared';
 import type { FastifyInstance } from 'fastify';
@@ -22,9 +26,17 @@ const filtroUsoSchema = z.object({
   ate: z.coerce.date().optional(),
   usuarioId: z.string().optional(),
 });
+const filtroOcorrenciasSchema = z.object({
+  pagina,
+  aba: z.enum(ABAS_OCORRENCIAS),
+  usuarioId: z
+    .string()
+    .regex(/^\d{17,20}$/)
+    .optional(),
+});
 
 export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: Ambiente) {
-  const { autorizador, auditoria, configuracoes, conteudo, presets, uso, eventos } = app;
+  const { autorizador, auditoria, configuracoes, conteudo, presets, uso, eventos, moderacao } = app;
   const ver = {
     config: {
       nivel: env.PAINEL_MODERACAO_LEITURA ? ('moderacao' as const) : ('organizacao' as const),
@@ -96,4 +108,29 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
     conteudo.restaurar(chave, versaoId, autorDaSessao(req));
     return reply.code(204).send();
   });
+
+  servidor.get('/api/moderacao/resumo', ver, async () => moderacao.resumo());
+  servidor.get('/api/moderacao/ocorrencias', ver, async (req) =>
+    moderacao.listar(filtroOcorrenciasSchema.parse(req.query)),
+  );
+  servidor.post('/api/moderacao/ocorrencias/:id/acao', editar, async (req, reply) => {
+    await moderacao.agir(
+      idSchema.parse(req.params).id,
+      acaoOcorrenciaSchema.parse(req.body),
+      autorDaSessao(req),
+    );
+    return reply.code(204).send();
+  });
+  servidor.get('/api/moderacao/usuarios', ver, async () => moderacao.contagens());
+  servidor.get('/api/moderacao/filtros', ver, async () => moderacao.listarFiltros());
+  servidor.put('/api/moderacao/filtros', editar, async (req) =>
+    moderacao.salvarFiltro(filtroSchema.parse(req.body), autorDaSessao(req)),
+  );
+  servidor.delete('/api/moderacao/filtros/:id', editar, async (req, reply) => {
+    moderacao.excluirFiltro(idSchema.parse(req.params).id, autorDaSessao(req));
+    return reply.code(204).send();
+  });
+  servidor.post('/api/moderacao/filtros/testar', ver, async (req) =>
+    moderacao.testar(testarFiltrosSchema.parse(req.body).texto),
+  );
 }

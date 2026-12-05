@@ -1,5 +1,6 @@
 import {
   Avatar,
+  Badge,
   Button,
   Dropdown,
   Flex,
@@ -20,11 +21,13 @@ import {
   LuListChecks,
   LuMoon,
   LuSettings,
+  LuShield,
   LuSun,
   LuUsers,
 } from 'react-icons/lu';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ErroApi } from '../api/cliente';
+import { useResumoModeracao } from '../api/moderacao';
 import { sair, useSessao } from '../api/sessao';
 import { Login } from '../pages/Login';
 import { useTema } from '../tema';
@@ -47,6 +50,12 @@ const PAGINAS = [
     nome: 'Membros',
     icone: <LuUsers />,
     Pagina: lazy(() => import('../pages/Membros')),
+  },
+  {
+    caminho: '/moderacao',
+    nome: 'Moderação',
+    icone: <LuShield />,
+    Pagina: lazy(() => import('../pages/Moderacao')),
   },
   {
     caminho: '/eventos',
@@ -91,6 +100,7 @@ export function Painel() {
   const { pathname } = useLocation();
   const { escuro, alternar } = useTema();
   const { token } = theme.useToken();
+  const pendentes = useResumoModeracao().data?.pendentes ?? 0;
 
   if (sessao.error) {
     const status = sessao.error instanceof ErroApi ? sessao.error.status : 0;
@@ -130,7 +140,17 @@ export function Painel() {
           items={PAGINAS.map((p) => ({
             key: p.caminho,
             icon: p.icone,
-            label: <Link to={p.caminho}>{p.nome}</Link>,
+            label: (
+              <Link to={p.caminho}>
+                {p.caminho === '/moderacao' && pendentes > 0 ? (
+                  <Badge count={pendentes} size="small" offset={[10, 0]}>
+                    {p.nome}
+                  </Badge>
+                ) : (
+                  p.nome
+                )}
+              </Link>
+            ),
           }))}
         />
       </Layout.Sider>

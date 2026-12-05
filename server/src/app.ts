@@ -12,6 +12,7 @@ import { criarAuditoria } from './services/auditoria';
 import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
+import { criarModeracao, type ModeracaoDiscord } from './services/moderacao';
 import { criarPresets } from './services/presets';
 import { criarUso } from './services/uso';
 
@@ -19,6 +20,7 @@ interface Ponte {
   buscarCargos: (usuarioId: string) => Promise<string[] | null>;
   avisar: (texto: string) => void;
   agenda: AgendaDiscord;
+  moderacao: ModeracaoDiscord;
 }
 
 /** Wires everything together. The bot and the dashboard share these same services. */
@@ -36,6 +38,15 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const presets = criarPresets(db, auditoria);
   const uso = criarUso(db, auditoria, configuracoes.obter);
   const eventos = criarEventos({ db, agenda, auditoria, logger });
+  const moderacao = criarModeracao({
+    db,
+    auditoria,
+    discord: ponte.moderacao,
+    ehEquipe: (id) => autorizador.temNivel(id, 'moderacao'),
+    guildId: env.DISCORD_GUILD_ID,
+    avisar,
+    logger,
+  });
   const limites = criarLimites({
     db,
     modelo: env.CLAUDE_MODEL,
@@ -69,6 +80,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     presets,
     uso,
     eventos,
+    moderacao,
     perguntas,
     comandos,
   };
