@@ -1,0 +1,15 @@
+# Backup contínuo do SQLite. Os valores vêm de deploy/.env, pelo compose.
+dbs:
+  - path: /data/bot.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        path: capi/bot.db
+        # Vazio na AWS (S3). No Cloudflare R2: https://<ID-da-conta>.r2.cloudflarestorage.com
+        endpoint: ${LITESTREAM_ENDPOINT}
+        region: ${LITESTREAM_REGION}
+        access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+        secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+        # Uma cópia completa por dia e 7 dias de histórico para voltar no tempo.
+        snapshot-interval: 24h
+        retention: 168h

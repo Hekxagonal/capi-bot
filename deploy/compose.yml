@@ -1,0 +1,88 @@
+# Produção no Lightsail: bot + backup contínuo do banco (Litestream) + HTTPS (Cloudflare Tunnel).
+# Uso, a partir da raiz do repositório:  sudo docker compose -f deploy/compose.yml up -d --build
+# Os segredos do bot ficam no .env da raiz; os do backup e do túnel, em deploy/.env.
+name: capi
+
+x-litestream: &litestream
+  image: litestream/litestream:0.3.13
+  environment:
+    LITESTREAM_BUCKET: ${LITESTREAM_BUCKET:?preencha deploy/.env}
+    LITESTREAM_ENDPOINT: ${LITESTREAM_ENDPOINT:-}
+    LITESTREAM_REGION: ${LITESTREAM_REGION:?preencha deploy/.env}
+    LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:?preencha deploy/.env}
+    LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:?preencha deploy/.env}
+  volumes:
+    - dados:/data
+    - ./litestream.yml:/etc/litestream.yml:ro
+
+services:
+  # Roda uma vez antes do bot: se o banco não existe (máquina nova), baixa o backup.
+  restaurar:
+    <<: *litestream
+    user: root
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        litestream restore -config /etc/litestream.yml -if-db-not-exists -if-replica-exists /data/bot.db
+        chown -R 1000:1000 /data
+    restart: 'no'
+
+  bot:
+    build: ..
+    init: true
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_PATH: /app/data/bot.db
+      # Só o túnel alcança o bot, e ele manda o IP real em X-Forwarded-For.
+      TRUST_PROXY: 'true'
+    volumes:
+      - dados:/app/data
+    depends_on:
+      restaurar:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  # Copia cada mudança do banco para o bucket, segundos depois de acontecer.
+  litestream:
+    <<: *litestream
+    user: '1000:1000'
+    command: ['replicate', '-config', '/etc/litestream.yml']
+    restart: unless-stopped
+    depends_on:
+      bot:
+        condition: service_healthy
+    logging: *logs
+
+  # Leva o painel para https://seu-dominio sem abrir portas na máquina.
+  tunel:
+    image: cloudflare/cloudflared:2025.4.0
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?preencha deploy/.env}
+    restart: unless-stopped
+    depends_on:
+      - bot
+    logging: *logs
+
+volumes:
+  dados:

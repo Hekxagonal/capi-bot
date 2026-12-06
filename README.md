@@ -114,6 +114,8 @@ Para rodar o script de configuração pelo Docker:
 docker compose run --rm bot node server/dist/setup-servidor.js --aplicar
 ```
 
+Para um passo a passo completo no AWS Lightsail, com backup contínuo do banco e HTTPS pelo Cloudflare Tunnel, veja [`deploy/README.md`](deploy/README.md).
+
 ### Produção sem Docker
 
 ```
