@@ -1,0 +1,13 @@
+# Copie para terraform.tfvars (fica fora do Git) e preencha.
+# A senha do estado não vai aqui: exporte TF_VAR_senha_estado no terminal.
+
+ssh_chave_publica   = "~/.ssh/id_rsa.pub"
+bucket_backup       = "capi-backup-NOME-UNICO"
+email_alertas       = "voce@exemplo.com"
+cloudflare_conta_id = ""
+dominio             = "exemplo.com.br"
+
+# Opcionais
+# subdominio_painel = "painel"
+# ssh_origens       = ["203.0.113.10/32"]
+# orcamento_usd     = 10

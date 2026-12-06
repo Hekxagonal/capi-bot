@@ -1,0 +1,10 @@
+# Estado, planos e valores locais: têm segredos ou dados da sua conta.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+*.tfvars
+!terraform.tfvars.example
+backend.hcl
+deploy.env

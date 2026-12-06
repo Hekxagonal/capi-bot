@@ -1,0 +1,5 @@
+# Copie para backend.hcl (fica fora do Git). O bucket do estado é criado à mão, uma vez
+# (veja deploy/README.md), porque o Tofu precisa dele antes de criar qualquer coisa.
+bucket = "capi-tofu-estado-NOME-UNICO"
+key    = "capi/terraform.tfstate"
+region = "us-east-1"
