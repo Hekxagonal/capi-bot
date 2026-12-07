@@ -44,11 +44,16 @@ cp backend.hcl.example backend.hcl
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Preencha os dois. Depois, no mesmo terminal:
+Preencha os dois. Os segredos (token da Cloudflare, senha do estado, ID da conta Cloudflare e e-mail dos alertas) ficam em `deploy/tofu/.env`, fora do Git:
 
 ```powershell
-$env:CLOUDFLARE_API_TOKEN = "o token da Cloudflare"
-$env:TF_VAR_senha_estado = "uma senha longa, guardada no seu gerenciador de senhas"
+cp .env.example .env
+```
+
+Preencha o `.env`, carregue no terminal e rode o Tofu:
+
+```powershell
+. ./carregar-env.ps1
 tofu init -backend-config=backend.hcl
 tofu plan -out tfplan
 tofu apply tfplan

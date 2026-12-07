@@ -1,10 +1,12 @@
 # --- Servidor ---
 
 resource "aws_lightsail_key_pair" "capi" {
-  name       = "capi"
+  name       = "capi-ssh"
   public_key = file(pathexpand(var.ssh_chave_publica))
 }
 
+# No Lightsail, o nome precisa ser único entre todos os recursos da região
+# (instância, IP e chave não podem se chamar igual).
 resource "aws_lightsail_instance" "capi" {
   name              = "capi"
   availability_zone = "${var.regiao}a"
@@ -14,9 +16,9 @@ resource "aws_lightsail_instance" "capi" {
 
   # Na primeira subida: clona o repositório e roda o instalar.sh.
   # Os .env continuam sendo preenchidos à mão (veja deploy/README.md).
+  # O Lightsail junta o próprio script na frente deste e roda tudo com sh: nada de bashismos.
   user_data = <<-FIM
-    #!/bin/bash
-    set -euo pipefail
+    set -eu
     mkdir -p /opt/capi
     git clone ${var.repositorio} /opt/capi
     chown -R ubuntu:ubuntu /opt/capi
@@ -30,7 +32,7 @@ resource "aws_lightsail_instance" "capi" {
 }
 
 resource "aws_lightsail_static_ip" "capi" {
-  name = "capi"
+  name = "capi-ip"
 }
 
 resource "aws_lightsail_static_ip_attachment" "capi" {
