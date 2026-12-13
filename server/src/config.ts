@@ -33,6 +33,11 @@ const ambienteSchema = basicoSchema.extend({
   ANTHROPIC_API_KEY: segredo,
   SESSION_SECRET: z.string().min(32, 'use pelo menos 32 caracteres'),
   PUBLIC_URL: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
+  /** Address of the public pages, when they live on another host than the dashboard. */
+  SITE_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((v) => new URL(v).origin)
+    .optional(),
 
   CARGO_ORGANIZACAO_ID: id,
   CARGO_MODERACAO_ID: id,

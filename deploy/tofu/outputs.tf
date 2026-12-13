@@ -13,6 +13,11 @@ output "painel" {
   value       = "https://${local.painel}"
 }
 
+output "site" {
+  description = "Endereço das páginas públicas: use no SITE_URL do .env do bot."
+  value       = "https://${var.dominio}"
+}
+
 output "discord_redirect" {
   description = "Cadastre em Discord Developer Portal > OAuth2 > Redirects."
   value       = "https://${local.painel}/auth/discord/callback"

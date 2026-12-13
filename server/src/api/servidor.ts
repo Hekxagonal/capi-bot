@@ -11,6 +11,7 @@ import type { Ambiente } from '../config';
 import type { Logger } from '../logger';
 import { caminhoServidor } from '../paths';
 import { ErroDeUso } from '../services/erro';
+import { separarDominios } from './dominios';
 import { protegerRotas } from './guarda';
 import { registrarLogin } from './login';
 import { registrarRotas } from './rotas';
@@ -51,6 +52,7 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     cookie: { path: '/', httpOnly: true, sameSite: 'lax', secure, maxAge: SETE_DIAS },
   });
 
+  separarDominios(servidor, env);
   protegerRotas(servidor, app.autorizador.autorizar, env.PUBLIC_URL);
   await registrarLogin(servidor, env);
   registrarRotas(servidor, app, env);

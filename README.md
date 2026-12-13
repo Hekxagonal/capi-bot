@@ -177,6 +177,7 @@ Opcionais:
 | `LOG_LEVEL`                | `info`             | `debug`, `info`, `warn` ou `error`                   |
 | `TRUST_PROXY`              | `false`            | `true` se houver um proxy reverso na frente          |
 | `PAINEL_MODERACAO_LEITURA` | `false`            | `true` deixa a Moderação ver o painel, sem alterar   |
+| `SITE_URL`                 | vazio              | Domínio das páginas públicas, separado do painel     |
 | `BLOG_URL`                 | vazio              | Site público do blog, para onde `/blog` leva         |
 | `BLOG_ORIGENS`             | vazio              | Sites que podem ler a API pública do blog            |
 

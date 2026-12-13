@@ -202,3 +202,36 @@ describe('moderação no painel', () => {
     ).toMatchObject({ total: 0 });
   });
 });
+
+describe('site e painel em domínios separados', () => {
+  const SITE = 'https://site.exemplo.com';
+  const PAINEL = 'https://painel.exemplo.com';
+  const separados = { SITE_URL: SITE, PUBLIC_URL: PAINEL, BLOG_URL: `${SITE}/blog/` };
+  const abrir = async (host: string, url: string) => {
+    const { servidor } = await preparar(separados);
+    const r = await servidor.inject({ url, headers: { host } });
+    return [r.statusCode, r.headers.location];
+  };
+
+  it('o site não mostra o painel, o login nem a API restrita', async () => {
+    expect(await abrir('site.exemplo.com', '/painel/uso')).toEqual([302, '/']);
+    expect(await abrir('site.exemplo.com', '/auth/discord')).toEqual([404, undefined]);
+    expect(await abrir('site.exemplo.com', '/api/sessao')).toEqual([404, undefined]);
+    expect(await abrir('site.exemplo.com', '/api/publico/posts')).toEqual([200, undefined]);
+  });
+
+  it('o endereço do painel leva ao painel e manda o blog para o site', async () => {
+    expect(await abrir('painel.exemplo.com', '/')).toEqual([302, '/painel']);
+    expect(await abrir('painel.exemplo.com', '/qualquer')).toEqual([302, '/painel']);
+    expect(await abrir('painel.exemplo.com', '/blog/x?a=1')).toEqual([302, `${SITE}/blog/x?a=1`]);
+    expect(await abrir('painel.exemplo.com', '/api/sessao')).toEqual([401, undefined]);
+  });
+
+  it('o blog no próprio site não redireciona para si mesmo', async () => {
+    expect(await abrir('site.exemplo.com', '/blog/x')).toEqual([302, '/']);
+  });
+
+  it('outros endereços, como o da verificação de saúde, seguem como antes', async () => {
+    expect(await abrir('127.0.0.1:3000', '/api/sessao')).toEqual([401, undefined]);
+  });
+});

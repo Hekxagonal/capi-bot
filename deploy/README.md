@@ -3,7 +3,7 @@
 A Capi roda numa instância de US$ 7 por mês, com três peças em volta do bot:
 
 - **Litestream**: copia cada mudança do banco (`bot.db`) para um bucket S3, segundos depois. Se a máquina morrer, uma máquina nova baixa o banco sozinha na primeira subida.
-- **Cloudflare Tunnel**: publica o painel em `https://painel.seu-dominio` com HTTPS, sem abrir nenhuma porta na máquina.
+- **Cloudflare Tunnel**: publica as páginas públicas em `https://seu-dominio` e o painel em `https://painel.seu-dominio` com HTTPS, sem abrir nenhuma porta na máquina.
 - **Docker Compose**: sobe tudo e reinicia o que cair, inclusive depois de um reboot.
 
 A infraestrutura (instância, IP fixo, firewall, bucket do backup, alerta de gasto, túnel e DNS) é criada pelo **OpenTofu**, em [`tofu/`](tofu).
@@ -80,7 +80,7 @@ scp ..\..\.env ubuntu@IP:/opt/capi/.env
 
 O `deploy/.env` vai direto pelo SSH, sem passar por um arquivo na sua máquina.
 
-No servidor, troque o `PUBLIC_URL` pelo endereço do painel (`tofu output painel`):
+No servidor, troque o `PUBLIC_URL` pelo endereço do painel (`tofu output painel`) e preencha o `SITE_URL` com o das páginas públicas (`tofu output site`):
 
 ```
 ssh ubuntu@IP
