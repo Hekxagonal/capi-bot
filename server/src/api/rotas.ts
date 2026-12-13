@@ -15,6 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Aplicacao } from '../app';
 import type { Ambiente } from '../config';
+import { registrarRotasBlog } from './blog';
 import { autorDaSessao, usuarioDaSessao } from './guarda';
 
 const pagina = z.coerce.number().int().min(1).default(1);
@@ -36,7 +37,17 @@ const filtroOcorrenciasSchema = z.object({
 });
 
 export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: Ambiente) {
-  const { autorizador, auditoria, configuracoes, conteudo, presets, uso, eventos, moderacao } = app;
+  const {
+    autorizador,
+    auditoria,
+    configuracoes,
+    conteudo,
+    presets,
+    uso,
+    eventos,
+    moderacao,
+    blog,
+  } = app;
   const ver = {
     config: {
       nivel: env.PAINEL_MODERACAO_LEITURA ? ('moderacao' as const) : ('organizacao' as const),
@@ -133,4 +144,6 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   servidor.post('/api/moderacao/filtros/testar', ver, async (req) =>
     moderacao.testar(testarFiltrosSchema.parse(req.body).texto),
   );
+
+  registrarRotasBlog(servidor, blog, env, { ver, editar });
 }

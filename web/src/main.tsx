@@ -1,29 +1,23 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
-import { ErroApi } from './api/cliente';
-import { Painel } from './layout/Painel';
-import { ProvedorTema } from './tema';
+import { Links } from './publico/Links';
 
-const consultas = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // A refused request will be refused again; only network and server errors are retried.
-      retry: (tentativas, erro) =>
-        tentativas < 2 && !(erro instanceof ErroApi && erro.status < 500),
-    },
-  },
-});
+// The dashboard is heavy and only the organizers open it, so it loads apart from the public page.
+const AppPainel = lazy(() => import('./painel'));
+const noPainel = /^\/painel(\/|$)/.test(window.location.pathname);
+
+if (noPainel) document.title = 'Painel · Claude Builders Brasil';
+// Every other address shows the public page.
+else if (window.location.pathname !== '/') window.history.replaceState(null, '', '/');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={consultas}>
-      <ProvedorTema>
-        <BrowserRouter>
-          <Painel />
-        </BrowserRouter>
-      </ProvedorTema>
-    </QueryClientProvider>
+    {noPainel ? (
+      <Suspense>
+        <AppPainel />
+      </Suspense>
+    ) : (
+      <Links />
+    )}
   </StrictMode>,
 );

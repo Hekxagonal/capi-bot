@@ -1,0 +1,140 @@
+.links {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #123b36;
+  color: #fbeecb;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.links-cenario {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+.links-conteudo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 420px;
+  margin: 0 auto;
+  /* The bottom space keeps the buttons off the hills. */
+  padding: 40px 16px 136px;
+  text-align: center;
+}
+
+.links-titulo {
+  margin: 0;
+  color: #f7c548;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 40px;
+  text-shadow: 4px 4px 0 #2b1a1c;
+  text-transform: uppercase;
+}
+
+.links-descricao {
+  margin: 12px 0 0;
+  text-wrap: balance;
+  font-size: 12px;
+  line-height: 20px;
+  text-shadow: 2px 2px 0 #2b1a1c;
+}
+
+.links-mascote {
+  width: 232px;
+  margin: 24px 0;
+}
+
+.links-mascote img {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: links-pulo 0.9s steps(1) infinite;
+}
+
+@keyframes links-pulo {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  25%,
+  75% {
+    transform: translateY(-8px);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+.links-atalhos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 280px;
+}
+
+.links-atalho {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 4px solid #2b1a1c;
+  border-bottom-width: 8px;
+  background: #fbeecb;
+  color: #2b1a1c;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  text-decoration: none;
+  /* Corners cut in steps, like the rest of the drawing. */
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 4px),
+    0 calc(100% - 4px),
+    0 4px,
+    4px 4px
+  );
+}
+
+.links-atalho:hover,
+.links-atalho:focus-visible {
+  background: #f7c548;
+  outline: none;
+}
+
+.links-atalho:active {
+  margin-top: 4px;
+  border-bottom-width: 4px;
+}
+
+.links-icone {
+  flex: none;
+  width: 24px;
+}
+
+.links-atalho small {
+  display: block;
+  margin-top: 4px;
+  color: #6b6b6b;
+  font-size: 8px;
+  line-height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .links-mascote img {
+    animation: none;
+  }
+}

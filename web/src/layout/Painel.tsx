@@ -20,6 +20,7 @@ import {
   LuLayoutDashboard,
   LuListChecks,
   LuMoon,
+  LuNewspaper,
   LuSettings,
   LuShield,
   LuSun,
@@ -76,6 +77,12 @@ const PAGINAS = [
     Pagina: lazy(() => import('../pages/Conteudo')),
   },
   {
+    caminho: '/blog',
+    nome: 'Blog',
+    icone: <LuNewspaper />,
+    Pagina: lazy(() => import('../pages/Blog')),
+  },
+  {
     caminho: '/pixel-art',
     nome: 'Pixel art',
     icone: <LuImage />,
@@ -129,13 +136,16 @@ export function Painel() {
   if (!sessao.data) return carregando;
 
   const { usuario } = sessao.data;
-  const atual = PAGINAS.find((p) => p.caminho === pathname);
+  // Pages such as the blog have their own addresses inside, like /blog/12.
+  const atual =
+    PAGINAS.find((p) => p.caminho === pathname) ??
+    PAGINAS.find((p) => p.caminho !== '/' && pathname.startsWith(`${p.caminho}/`));
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Layout.Sider theme="light" breakpoint="lg" collapsedWidth={56}>
         <Menu
           mode="inline"
-          selectedKeys={[pathname]}
+          selectedKeys={[atual?.caminho ?? pathname]}
           style={{ borderInlineEnd: 0, paddingTop: token.paddingSM }}
           items={PAGINAS.map((p) => ({
             key: p.caminho,
@@ -191,7 +201,11 @@ export function Painel() {
           <Suspense fallback={carregando}>
             <Routes>
               {PAGINAS.map(({ caminho, Pagina }) => (
-                <Route key={caminho} path={caminho} element={<Pagina />} />
+                <Route
+                  key={caminho}
+                  path={caminho === '/' ? caminho : `${caminho}/*`}
+                  element={<Pagina />}
+                />
               ))}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

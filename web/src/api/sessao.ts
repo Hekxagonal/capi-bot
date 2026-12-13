@@ -9,5 +9,5 @@ export const usePodeEditar = () => useSessao().data?.podeEditar ?? false;
 
 export async function sair() {
   await pedir('/auth/sair', 'POST');
-  window.location.assign('/');
+  window.location.assign('/painel');
 }

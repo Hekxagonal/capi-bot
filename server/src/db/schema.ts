@@ -1,5 +1,5 @@
 import type { AcaoRegistrada, AjustesPixelArt } from '@cbb/shared';
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { blob, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const criadoEm = () => integer('criado_em', { mode: 'timestamp_ms' }).notNull();
 const idAuto = () => integer('id').primaryKey({ autoIncrement: true });
@@ -157,3 +157,58 @@ export const contagemOcorrencias = sqliteTable('contagem_ocorrencias', {
   revisoes: integer('revisoes').notNull().default(0),
   ultimaEm: integer('ultima_em', { mode: 'timestamp_ms' }).notNull(),
 });
+
+/** Blog images, kept in the database so a copy of the file is the whole backup. */
+export const imagens = sqliteTable('imagens', {
+  id: idAuto(),
+  criadoEm: criadoEm(),
+  /** sha256 of the bytes: the same image is stored only once. */
+  hash: text('hash').notNull().unique(),
+  tipo: text('tipo', { enum: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] }).notNull(),
+  tamanho: integer('tamanho').notNull(),
+  dados: blob('dados', { mode: 'buffer' }).notNull(),
+  enviadoPor: text('enviado_por').notNull(),
+});
+
+/** Blog posts. The text search lives in the posts_busca FTS5 table, kept by triggers. */
+export const posts = sqliteTable(
+  'posts',
+  {
+    id: idAuto(),
+    criadoEm: criadoEm(),
+    atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
+    publicadoEm: integer('publicado_em', { mode: 'timestamp_ms' }),
+    slug: text('slug').notNull().unique(),
+    titulo: text('titulo').notNull(),
+    resumo: text('resumo').notNull().default(''),
+    conteudo: text('conteudo').notNull().default(''),
+    capaId: integer('capa_id').references(() => imagens.id, { onDelete: 'set null' }),
+    status: text('status', { enum: ['rascunho', 'publicado'] }).notNull(),
+    tempoLeitura: integer('tempo_leitura').notNull().default(1),
+    autorId: text('autor_id').notNull(),
+    autorNome: text('autor_nome').notNull(),
+  },
+  (t) => [
+    index('posts_publicados').on(t.status, t.publicadoEm),
+    index('posts_atualizados').on(t.atualizadoEm),
+  ],
+);
+
+export const tags = sqliteTable('tags', {
+  id: idAuto(),
+  nome: text('nome').notNull(),
+  slug: text('slug').notNull().unique(),
+});
+
+export const postsTags = sqliteTable(
+  'posts_tags',
+  {
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.tagId] }), index('posts_tags_tag').on(t.tagId)],
+);

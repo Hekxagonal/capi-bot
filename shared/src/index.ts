@@ -3,6 +3,7 @@ import { z } from 'zod';
 z.config(z.locales.pt());
 
 export * from './api';
+export * from './blog';
 export * from './configuracoes';
 export * from './conteudo';
 export * from './eventos';

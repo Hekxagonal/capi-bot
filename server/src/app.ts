@@ -9,6 +9,7 @@ import type { Banco } from './db';
 import { criarLimites } from './limits/limites';
 import type { Logger } from './logger';
 import { criarAuditoria } from './services/auditoria';
+import { criarBlog } from './services/blog';
 import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
@@ -36,6 +37,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const configuracoes = criarConfiguracoes(db, auditoria, configuracoesPadrao(env));
   const conteudo = criarConteudo(db, auditoria);
   const presets = criarPresets(db, auditoria);
+  const blog = criarBlog({ db, auditoria, urlBase: env.PUBLIC_URL });
   const uso = criarUso(db, auditoria, configuracoes.obter);
   const eventos = criarEventos({ db, agenda, auditoria, logger });
   const moderacao = criarModeracao({
@@ -78,6 +80,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     configuracoes,
     conteudo,
     presets,
+    blog,
     uso,
     eventos,
     moderacao,

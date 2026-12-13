@@ -30,7 +30,7 @@ export async function pedir<T>(url: string, method = 'GET', corpo?: unknown): Pr
 export const AO_VIVO = { refetchInterval: 30_000 };
 
 /** A change: shows the result and refreshes every screen that may depend on it. */
-export function useAcao<T>(executar: (dados: T) => Promise<unknown>, sucesso: string) {
+export function useAcao<T, R = unknown>(executar: (dados: T) => Promise<R>, sucesso: string) {
   const { message } = App.useApp();
   const consultas = useQueryClient();
   return useMutation({

@@ -110,7 +110,7 @@ describe('login', () => {
     expect(destino.host).toBe('discord.com');
     expect(destino.searchParams.get('scope')).toBe('identify');
     const volta = await servidor.inject('/auth/discord/callback?code=x&state=falso');
-    expect(volta.headers.location).toBe('/?login=falhou');
+    expect(volta.headers.location).toBe('/painel?login=falhou');
   });
 });
 

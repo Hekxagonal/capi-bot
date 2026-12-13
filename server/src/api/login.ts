@@ -61,10 +61,10 @@ export async function registrarLogin(servidor: FastifyInstance, env: Ambiente) {
       const usuario = await buscarPerfil(token.access_token);
       req.session.regenerate();
       req.session.set('usuario', usuario);
-      return await reply.redirect('/');
+      return await reply.redirect('/painel');
     } catch (err) {
       req.log.warn({ motivo: err instanceof Error ? err.message : 'erro' }, 'Falha no login');
-      return reply.redirect('/?login=falhou');
+      return reply.redirect('/painel?login=falhou');
     }
   });
 

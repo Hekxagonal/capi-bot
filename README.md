@@ -93,7 +93,7 @@ npm run dev
 npm run dev:web
 ```
 
-O painel abre em http://localhost:5173 e o Vite repassa `/api` e `/auth` para o bot, na porta 3000.
+A página pública abre em http://localhost:5173, o painel em http://localhost:5173/painel, e o Vite repassa `/api` e `/auth` para o bot, na porta 3000.
 
 ### Produção com Docker
 

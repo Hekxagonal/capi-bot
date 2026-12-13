@@ -51,6 +51,17 @@ const ambienteSchema = basicoSchema.extend({
   PORT: z.coerce.number().int().default(3000),
   TRUST_PROXY: booleano.default(false),
   PAINEL_MODERACAO_LEITURA: booleano.default(false),
+  /** Sites that may read the public blog API from the browser, separated by commas. */
+  BLOG_ORIGENS: z
+    .string()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url({ protocol: /^https?$/ }).transform((o) => new URL(o).origin))),
 
   PERGUNTAS_POR_DIA: z.coerce.number().default(20),
   INTERVALO_SEGUNDOS: z.coerce.number().default(10),

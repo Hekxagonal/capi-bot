@@ -63,7 +63,7 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     servidor.get<{ Params: { '*': string } }>('/assets/*', publico, (req, reply) =>
       reply.sendFile(`assets/${req.params['*']}`),
     );
-    // Any other address is a dashboard page, resolved in the browser.
+    // Any other address is the public page or a dashboard page, resolved in the browser.
     servidor.get('/*', publico, (req, reply) =>
       /^\/(api|auth)\//.test(req.url) ? reply.callNotFound() : reply.sendFile('index.html'),
     );

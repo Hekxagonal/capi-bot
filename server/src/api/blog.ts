@@ -1,0 +1,106 @@
+import {
+  filtroPostsPainelSchema,
+  filtroPostsSchema,
+  MAXIMO_IMAGEM_MB,
+  postSchema,
+  slugSchema,
+  TIPOS_IMAGEM,
+} from '@cbb/shared';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { Ambiente } from '../config';
+import type { Blog } from '../services/blog';
+import { ErroDeUso } from '../services/erro';
+import { autorDaSessao } from './guarda';
+
+const idSchema = z.object({ id: z.coerce.number().int().positive() });
+const slugParamSchema = z.object({ slug: slugSchema });
+const UM_ANO = 365 * 24 * 3600;
+
+type Nivel = { config: { nivel: 'moderacao' | 'organizacao' } };
+
+/** Read by the blog site, from its server or from the browser of the sites in BLOG_ORIGENS. */
+function registrarApiPublica(servidor: FastifyInstance, blog: Blog, origens: string[]) {
+  const publico = {
+    config: { nivel: 'publico' as const, rateLimit: { max: 120, timeWindow: '1 minute' } },
+  };
+  const naoEncontrado = (reply: FastifyReply) =>
+    reply.code(404).send({ erro: 'Artigo não encontrado.' });
+
+  void servidor.register(async (escopo) => {
+    escopo.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
+      // helmet allows only this site; the images and the JSON are meant for other sites too.
+      reply.header('Cross-Origin-Resource-Policy', 'cross-origin');
+      reply.header('Vary', 'Origin');
+      const origem = req.headers.origin;
+      if (origem && origens.includes(origem)) reply.header('Access-Control-Allow-Origin', origem);
+    });
+
+    escopo.get('/api/publico/posts', publico, async (req) =>
+      blog.listar(filtroPostsSchema.parse(req.query), { publico: true }),
+    );
+    escopo.get('/api/publico/posts/:slug', publico, async (req, reply) => {
+      const parametros = slugParamSchema.safeParse(req.params);
+      const post = parametros.success && blog.detalhar(parametros.data.slug);
+      return post || naoEncontrado(reply);
+    });
+    escopo.get('/api/publico/tags', publico, async () => blog.tags({ publico: true }));
+    escopo.get<{ Params: { arquivo: string } }>(
+      '/api/publico/imagens/:arquivo',
+      { config: { nivel: 'publico' } },
+      async (req, reply) => {
+        const imagem = blog.imagem(req.params.arquivo);
+        if (!imagem) return reply.code(404).send({ erro: 'Imagem não encontrada.' });
+        // The address carries the hash of the bytes, so it never changes.
+        return reply
+          .header('Cache-Control', `public, max-age=${UM_ANO}, immutable`)
+          .type(imagem.tipo)
+          .send(imagem.dados);
+      },
+    );
+  });
+}
+
+export function registrarRotasBlog(
+  servidor: FastifyInstance,
+  blog: Blog,
+  env: Ambiente,
+  { ver, editar }: { ver: Nivel; editar: Nivel },
+) {
+  registrarApiPublica(servidor, blog, env.BLOG_ORIGENS);
+
+  // The image goes as the request body, with its own type, instead of multipart.
+  servidor.addContentTypeParser(
+    Object.keys(TIPOS_IMAGEM),
+    { parseAs: 'buffer', bodyLimit: MAXIMO_IMAGEM_MB * 1024 * 1024 },
+    (_req, corpo, feito) => feito(null, corpo),
+  );
+
+  servidor.get('/api/blog/posts', ver, async (req) =>
+    blog.listar(filtroPostsPainelSchema.parse(req.query), { publico: false }),
+  );
+  servidor.get('/api/blog/posts/:id', ver, async (req) =>
+    blog.obter(idSchema.parse(req.params).id),
+  );
+  servidor.get('/api/blog/tags', ver, async () => blog.tags({ publico: false }));
+  servidor.post('/api/blog/posts', editar, async (req) =>
+    blog.criar(postSchema.parse(req.body), autorDaSessao(req)),
+  );
+  servidor.put('/api/blog/posts/:id', editar, async (req) =>
+    blog.editar(idSchema.parse(req.params).id, postSchema.parse(req.body), autorDaSessao(req)),
+  );
+  servidor.post('/api/blog/posts/:id/publicar', editar, async (req) =>
+    blog.publicar(idSchema.parse(req.params).id, autorDaSessao(req)),
+  );
+  servidor.post('/api/blog/posts/:id/despublicar', editar, async (req) =>
+    blog.despublicar(idSchema.parse(req.params).id, autorDaSessao(req)),
+  );
+  servidor.delete('/api/blog/posts/:id', editar, async (req, reply) => {
+    blog.excluir(idSchema.parse(req.params).id, autorDaSessao(req));
+    return reply.code(204).send();
+  });
+  servidor.post('/api/blog/imagens', editar, async (req) => {
+    if (!Buffer.isBuffer(req.body)) throw new ErroDeUso('Envie uma imagem PNG, JPEG, GIF ou WebP.');
+    return blog.salvarImagem(req.body, autorDaSessao(req));
+  });
+}

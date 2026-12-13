@@ -16,7 +16,10 @@ declare module '@fastify/secure-session' {
 
 declare module 'fastify' {
   interface FastifyContextConfig {
-    /** Required on every route. "publico" is only for login, logout and static files. */
+    /**
+     * Required on every route. "publico" is only for login, logout, static files and the
+     * routes under /api/publico/, which only read published content.
+     */
     nivel?: Nivel | 'publico';
   }
 }
@@ -33,16 +36,22 @@ export function autorDaSessao(req: FastifyRequest): Autor {
 
 const SO_LEITURA = ['GET', 'HEAD', 'OPTIONS'];
 
+export const PREFIXO_API_PUBLICA = '/api/publico/';
+export const ehApiPublica = (url: string) => url.startsWith(PREFIXO_API_PUBLICA);
+
 /** Runs before every route. The server does not even start if a route declares no level. */
 export function protegerRotas(
   servidor: FastifyInstance,
   autorizar: Autorizador['autorizar'],
   origem: string,
 ) {
-  servidor.addHook('onRoute', ({ url, config }) => {
+  servidor.addHook('onRoute', ({ url, config, method }) => {
     const nivel = config?.nivel;
-    if (!nivel || (nivel === 'publico' && url.startsWith('/api'))) {
+    if (!nivel || (nivel === 'publico' && url.startsWith('/api') && !ehApiPublica(url))) {
       throw new Error(`A rota ${url} precisa declarar um nível de acesso`);
+    }
+    if (ehApiPublica(url) && [method].flat().some((m) => !SO_LEITURA.includes(m))) {
+      throw new Error(`A rota ${url} é pública e só pode ler`);
     }
   });
 
