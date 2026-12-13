@@ -24,6 +24,7 @@ import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
 import { criarModeracao, type ModeracaoDiscord } from './services/moderacao';
+import { criarRegistroDeNiveis } from './services/niveis';
 import { criarPresets } from './services/presets';
 import { criarPrevias } from './services/previas';
 import { criarSprites } from './services/sprites';
@@ -77,6 +78,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     auditoria,
     logger,
   });
+  const niveis = criarRegistroDeNiveis(db);
   const nivel = criarNivel({
     cargos: {
       iniciante: env.CARGO_INICIANTE_ID,
@@ -85,6 +87,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     },
     discord: ponte.membros,
     trava,
+    registro: niveis,
     logger,
   });
   const limites = criarLimites({
@@ -130,6 +133,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     moderacao,
     cargoDeEntrada,
     nivel,
+    niveis,
     perguntas,
     comandos,
     componentes,

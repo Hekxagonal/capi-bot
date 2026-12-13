@@ -168,6 +168,8 @@ O questionário tem 4 perguntas, e só quem clicou vê. Cada resposta vale de 0 
 
 O nível é declarado pela pessoa, não é uma prova. As perguntas ficam em [`server/src/bot/nivel.ts`](server/src/bot/nivel.ts).
 
+A página **Membros** do painel mostra quantas pessoas escolheram cada nível e, na aba **Níveis**, o nível, os pontos e a data da resposta de cada uma. Os agentes leem o mesmo em `listar_niveis` e o total por nível em `visao_geral`. Quem sai do servidor tem a resposta apagada. Quem mudar o cargo de nível à mão no Discord continua aparecendo com a última resposta.
+
 Ao confirmar, o bot dá o cargo do nível e tira os outros dois níveis. Ele nunca tira Membro nem mexe em outros cargos. Os cargos de nível seguem a mesma trava do cargo Membro: o bot confere que não têm permissões antes de cada uso e não inicia se algum ID repetir outro cargo automático.
 
 ## Moderação
@@ -185,7 +187,7 @@ Vêm três filtros prontos: chave de API da Anthropic (remove e avisa por DM), a
 
 ## Agentes (MCP)
 
-O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros, eventos, limites, textos, moderação, blog, sprites e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, sprites e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
 
 Para ligar um agente:
 

@@ -273,3 +273,16 @@ export const agentesCredenciais = sqliteTable(
     index('agentes_credenciais_expira').on(t.expiraEm),
   ],
 );
+
+/** The level each person chose in the questionnaire. The row goes away when the person leaves. */
+export const niveis = sqliteTable(
+  'niveis',
+  {
+    usuarioId: text('usuario_id').primaryKey(),
+    nome: text('nome').notNull(),
+    nivel: text('nivel', { enum: ['iniciante', 'intermediario', 'avancado'] }).notNull(),
+    pontos: integer('pontos').notNull(),
+    atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('niveis_nivel').on(t.nivel)],
+);

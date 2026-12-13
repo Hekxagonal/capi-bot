@@ -6,13 +6,16 @@ import { criarTravaDeCargos, type CargoLido } from '../src/bot/membros';
 import {
   criarComponenteNivel,
   criarNivel,
+  criarSaida,
   montarQuestionario,
   nivelPorPontos,
   PERGUNTAS,
   respostasDaMensagem,
   type Respostas,
 } from '../src/bot/nivel';
+import { abrirBanco } from '../src/db';
 import { ErroDeUso } from '../src/services/erro';
+import { criarRegistroDeNiveis } from '../src/services/niveis';
 import { envValido, IDS } from './ambiente';
 
 const CARGOS = {
@@ -22,6 +25,8 @@ const CARGOS = {
 };
 const MEMBRO = envValido.CARGO_MEMBRO_ID;
 const LIMPO: CargoLido = { nome: 'Nível', permissoes: 0n, gerenciado: false, canaisQueLibera: [] };
+
+const BIA = { id: '7', nome: 'Bia' };
 
 let cargo: CargoLido;
 
@@ -34,8 +39,15 @@ function preparar() {
   };
   const avisar = vi.fn();
   const trava = criarTravaDeCargos({ lerCargo: discord.lerCargo, avisar });
-  const nivel = criarNivel({ cargos: CARGOS, discord, trava, logger: pino({ enabled: false }) });
-  return { nivel, discord, avisar };
+  const registro = criarRegistroDeNiveis(abrirBanco(':memory:'));
+  const nivel = criarNivel({
+    cargos: CARGOS,
+    discord,
+    trava,
+    registro,
+    logger: pino({ enabled: false }),
+  });
+  return { nivel, discord, avisar, registro };
 }
 
 beforeEach(() => {
@@ -92,7 +104,7 @@ describe('definir o nível', () => {
   it('dá o cargo do nível e tira só os outros níveis', async () => {
     const { nivel, discord } = preparar();
     const atuais = [MEMBRO, CARGOS.iniciante, IDS.organizacao];
-    expect(await nivel.definir('7', [3, 3, 2, 2], atuais)).toBe('avancado');
+    expect(await nivel.definir(BIA, [3, 3, 2, 2], atuais)).toBe('avancado');
     expect(discord.darCargo).toHaveBeenCalledExactlyOnceWith(
       '7',
       CARGOS.avancado,
@@ -107,21 +119,21 @@ describe('definir o nível', () => {
 
   it('não chama o Discord para o que já está certo', async () => {
     const { nivel, discord } = preparar();
-    expect(await nivel.definir('7', [1, 1, 1, 1], [CARGOS.iniciante])).toBe('iniciante');
+    expect(await nivel.definir(BIA, [1, 1, 1, 1], [CARGOS.iniciante])).toBe('iniciante');
     expect(discord.darCargo).not.toHaveBeenCalled();
     expect(discord.tirarCargo).not.toHaveBeenCalled();
   });
 
   it('exige as 4 respostas', async () => {
     const { nivel, discord } = preparar();
-    await expect(nivel.definir('7', [1, 1, 1], [])).rejects.toThrow(/4 perguntas/);
+    await expect(nivel.definir(BIA, [1, 1, 1], [])).rejects.toThrow(/4 perguntas/);
     expect(discord.darCargo).not.toHaveBeenCalled();
   });
 
   it('não dá um cargo de nível que ganhou permissão, e avisa a equipe', async () => {
     cargo = { ...LIMPO, permissoes: 8n };
     const { nivel, discord, avisar } = preparar();
-    await expect(nivel.definir('7', [0, 0, 0, 0], [])).rejects.toThrow(/equipe já foi avisada/);
+    await expect(nivel.definir(BIA, [0, 0, 0, 0], [])).rejects.toThrow(/equipe já foi avisada/);
     expect(discord.darCargo).not.toHaveBeenCalled();
     expect(avisar).toHaveBeenCalledWith(expect.stringContaining('tem permissões'));
   });
@@ -129,14 +141,48 @@ describe('definir o nível', () => {
   it('avisa a equipe quando o Discord recusa', async () => {
     const { nivel, discord, avisar } = preparar();
     discord.darCargo.mockRejectedValueOnce(new ErroDeUso('o Discord recusou.'));
-    await expect(nivel.definir('7', [0, 0, 0, 0], [])).rejects.toThrow(/equipe já foi avisada/);
+    await expect(nivel.definir(BIA, [0, 0, 0, 0], [])).rejects.toThrow(/equipe já foi avisada/);
     expect(avisar).toHaveBeenCalledWith(expect.stringContaining('o Discord recusou'));
   });
 
   it('não esconde erros inesperados', async () => {
     const { nivel, discord } = preparar();
     discord.darCargo.mockRejectedValueOnce(new Error('fora do ar'));
-    await expect(nivel.definir('7', [0, 0, 0, 0], [])).rejects.toThrow('fora do ar');
+    await expect(nivel.definir(BIA, [0, 0, 0, 0], [])).rejects.toThrow('fora do ar');
+  });
+});
+
+describe('registro dos níveis', () => {
+  it('guarda o nível escolhido e troca quando a pessoa refaz', async () => {
+    const { nivel, registro } = preparar();
+    await nivel.definir(BIA, [0, 0, 1, 0], []);
+    await nivel.definir({ id: '8', nome: 'Caio' }, [3, 3, 3, 3], []);
+    await nivel.definir(BIA, [2, 2, 2, 0], [CARGOS.iniciante]);
+    const { porNivel, total, pessoas } = registro.listar();
+    expect(total).toBe(2);
+    expect(porNivel).toEqual({ iniciante: 0, intermediario: 1, avancado: 1 });
+    expect(pessoas.find((p) => p.usuarioId === '7')).toMatchObject({
+      nome: 'Bia',
+      nivel: 'intermediario',
+      pontos: 6,
+    });
+  });
+
+  it('não guarda nada quando o cargo não pôde ser dado', async () => {
+    cargo = { ...LIMPO, permissoes: 8n };
+    const { nivel, registro } = preparar();
+    await expect(nivel.definir(BIA, [0, 0, 0, 0], [])).rejects.toThrow();
+    expect(registro.listar().total).toBe(0);
+  });
+
+  it('apaga a resposta de quem sai do servidor, só neste servidor', async () => {
+    const { nivel, registro } = preparar();
+    await nivel.definir(BIA, [0, 0, 0, 0], []);
+    const sair = criarSaida(registro, IDS.guild);
+    await sair({ id: '7', guild: { id: 'outro' } });
+    expect(registro.listar().total).toBe(1);
+    await sair({ id: '7', guild: { id: IDS.guild } });
+    expect(registro.listar()).toMatchObject({ total: 0, pessoas: [] });
   });
 });
 
@@ -149,8 +195,9 @@ describe('botões e menus', () => {
       isStringSelectMenu: () => false,
       customId,
       guildId: IDS.guild,
-      user: { id: '7' },
+      user: { id: '7', displayName: 'Bia' },
       member: { roles: [MEMBRO] },
+      inCachedGuild: () => false,
       deferred: false,
       replied: false,
       reply: vi.fn(async () => {}),

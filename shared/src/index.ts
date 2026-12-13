@@ -10,6 +10,7 @@ export * from './conteudo';
 export * from './eventos';
 export * from './membros';
 export * from './moderacao';
+export * from './niveis';
 export * from './pixel-art';
 export * from './sessao';
 export * from './sprites';

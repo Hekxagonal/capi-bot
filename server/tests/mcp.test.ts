@@ -413,6 +413,7 @@ describe('ferramentas', () => {
     expect(scope).toBe('painel:ler');
     const nomes = await ferramentas(access_token);
     expect(nomes).toContain('listar_membros');
+    expect(nomes).toContain('listar_niveis');
     expect(
       nomes.filter((n) => /^(salvar|criar|editar|excluir|agir|bloquear|publicar)/.test(n)),
     ).toEqual([]);

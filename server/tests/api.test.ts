@@ -87,6 +87,18 @@ describe('acesso ao painel', () => {
     expect((await pedir('PUT', '/api/configuracoes', MOD, dados)).statusCode).toBe(403);
   });
 
+  it('mostra os níveis só para quem abre o painel', async () => {
+    const { pedir, app } = await preparar();
+    app.niveis.salvar({ usuarioId: '7', nome: 'Bia', nivel: 'avancado', pontos: 10 });
+    expect((await pedir('GET', '/api/niveis')).statusCode).toBe(401);
+    expect((await pedir('GET', '/api/niveis', MEMBRO)).statusCode).toBe(403);
+    expect((await pedir('GET', '/api/niveis', ORG)).json()).toMatchObject({
+      total: 1,
+      porNivel: { iniciante: 0, intermediario: 0, avancado: 1 },
+      pessoas: [{ nome: 'Bia', nivel: 'avancado', pontos: 10 }],
+    });
+  });
+
   it('recusa alterações vindas de outra origem', async () => {
     const { servidor, sessao, app } = await preparar();
     for (const headers of [{}, { origin: 'https://malicioso.example' }]) {

@@ -8,7 +8,7 @@ import { criarCliente, protegerServidor } from './bot/cliente';
 import { criarTratadorDeInteracoes, registrarComandos } from './bot/comandos';
 import { criarPonteDiscord } from './bot/discord';
 import { criarEventosDeEntrada } from './bot/membros';
-import { garantirMensagemFixa } from './bot/nivel';
+import { criarSaida, garantirMensagemFixa } from './bot/nivel';
 import { criarFiltroDeMensagens } from './bot/moderacao';
 import { carregarArquivoEnv, lerAmbiente, segredosDe } from './config';
 import { FUSO } from './datas';
@@ -82,6 +82,10 @@ async function iniciar() {
   );
   cliente.on(Events.GuildMemberAdd, seguro('cargo de entrada', entrada.aoEntrar));
   cliente.on(Events.GuildMemberUpdate, seguro('cargo de entrada', entrada.aoAtualizar));
+  cliente.on(
+    Events.GuildMemberRemove,
+    seguro('saída', criarSaida(app.niveis, env.DISCORD_GUILD_ID)),
+  );
   cliente.once(
     Events.ClientReady,
     seguro('início', async (pronto) => {

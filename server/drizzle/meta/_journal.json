@@ -43,6 +43,13 @@
       "when": 1797166026346,
       "tag": "0005_sprites",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797169364841,
+      "tag": "0006_niveis",
+      "breakpoints": true
     }
   ]
 }

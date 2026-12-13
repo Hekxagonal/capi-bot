@@ -65,8 +65,18 @@ const erro = (texto: string): CallToolResult => ({
 
 /** One MCP server per request, with only the tools this access is allowed to use. */
 export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
-  const { uso, auditoria, eventos, configuracoes, conteudo, moderacao, blog, sprites, previas } =
-    app;
+  const {
+    uso,
+    auditoria,
+    eventos,
+    configuracoes,
+    conteudo,
+    moderacao,
+    niveis,
+    blog,
+    sprites,
+    previas,
+  } = app;
   const autor: Autor = { ...acesso.usuario, origem: 'mcp' };
   const servidor = new McpServer(
     { name: 'capi-painel', title: 'Painel da Capi', version: '1.0.0' },
@@ -143,14 +153,19 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
       titulo: 'Visão geral',
       descricao:
         'Resumo do bot: custo de hoje, de 7 e de 30 dias (US$), teto diário, perguntas por dia, ' +
-        'ocorrências de moderação esperando revisão e próximos eventos.',
+        'ocorrências de moderação esperando revisão, próximos eventos e quantas pessoas ' +
+        'escolheram cada nível em programação.',
       entrada: {},
     },
-    () => ({
-      uso: uso.resumo(),
-      moderacao: moderacao.resumo(),
-      proximosEventos: eventos.proximos(),
-    }),
+    () => {
+      const { porNivel, total } = niveis.listar();
+      return {
+        uso: uso.resumo(),
+        moderacao: moderacao.resumo(),
+        proximosEventos: eventos.proximos(),
+        niveis: { porNivel, total },
+      };
+    },
   );
 
   ferramenta(
@@ -180,6 +195,19 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
       entrada: {},
     },
     () => uso.membros(),
+  );
+
+  ferramenta(
+    'listar_niveis',
+    {
+      titulo: 'Listar os níveis em programação',
+      descricao:
+        'Nível que cada pessoa escolheu no questionário do bot (iniciante, intermediário ou ' +
+        'avançado), com os pontos de 0 a 12 e a data da resposta, e o total por nível. ' +
+        'O nível é declarado pela própria pessoa. Quem saiu do servidor não aparece.',
+      entrada: {},
+    },
+    () => niveis.listar(),
   );
 
   ferramenta(

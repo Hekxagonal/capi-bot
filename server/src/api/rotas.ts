@@ -50,6 +50,7 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
     uso,
     eventos,
     moderacao,
+    niveis,
     blog,
     sprites,
     previas,
@@ -91,6 +92,7 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   });
 
   servidor.get('/api/membros', ver, async () => uso.membros());
+  servidor.get('/api/niveis', ver, async () => niveis.listar());
   servidor.put('/api/membros/:id/bloqueio', editar, async (req, reply) => {
     const { motivo } = bloqueioSchema.parse(req.body);
     uso.bloquear(membroSchema.parse(req.params).id, motivo, autorDaSessao(req));

@@ -12,18 +12,13 @@ import {
   type Client,
   type MessageComponentInteraction,
 } from 'discord.js';
+import { NIVEIS_DE_PROGRAMACAO, type NivelDeProgramacao } from '@cbb/shared';
 import type { Logger } from '../logger';
+import type { RegistroDeNiveis } from '../services/niveis';
 import { ErroDeUso } from '../services/erro';
 import type { Comando, Componente } from './comandos';
-import type { MembrosDiscord, TravaDeCargos } from './membros';
+import type { MembrosDiscord, Pessoa, TravaDeCargos } from './membros';
 import { SEM_MENCOES } from './mensagens';
-
-export const NIVEIS_DE_PROGRAMACAO = {
-  iniciante: 'Iniciante',
-  intermediario: 'Intermediário',
-  avancado: 'Avançado',
-} as const;
-export type NivelDeProgramacao = keyof typeof NIVEIS_DE_PROGRAMACAO;
 
 /** Each answer is worth its position: from 0 to 3 points. */
 export const PERGUNTAS = [
@@ -150,11 +145,12 @@ interface Dependencias {
   cargos: Record<NivelDeProgramacao, string>;
   discord: MembrosDiscord;
   trava: TravaDeCargos;
+  registro: Pick<RegistroDeNiveis, 'salvar'>;
   logger: Logger;
 }
 
 /** Gives one level role and takes away the other two. Nothing else is ever touched. */
-export function criarNivel({ cargos, discord, trava, logger }: Dependencias) {
+export function criarNivel({ cargos, discord, trava, registro, logger }: Dependencias) {
   async function mudar(acao: () => Promise<boolean>) {
     let continua: boolean;
     try {
@@ -166,12 +162,14 @@ export function criarNivel({ cargos, discord, trava, logger }: Dependencias) {
     if (!continua) throw new ErroDeUso('Você não está mais no servidor.');
   }
 
-  async function definir(usuarioId: string, respostas: Respostas, cargosAtuais: string[]) {
+  async function definir(pessoa: Pessoa, respostas: Respostas, cargosAtuais: string[]) {
+    const usuarioId = pessoa.id;
     const pontos = PERGUNTAS.map((_, n) => respostas[n]);
     if (pontos.some((p) => p === undefined || !pontoValido(p))) {
       throw new ErroDeUso('Responda as 4 perguntas antes de confirmar.');
     }
-    const nivel = nivelPorPontos(pontos.reduce<number>((soma, p) => soma + (p ?? 0), 0));
+    const soma = pontos.reduce<number>((total, p) => total + (p ?? 0), 0);
+    const nivel = nivelPorPontos(soma);
     const cargoId = cargos[nivel];
     if (await trava.conferir(cargoId)) throw new ErroDeUso(FALHA);
     if (!cargosAtuais.includes(cargoId)) {
@@ -182,6 +180,7 @@ export function criarNivel({ cargos, discord, trava, logger }: Dependencias) {
         await mudar(() => discord.tirarCargo(usuarioId, outro, MOTIVO_NO_DISCORD));
       }
     }
+    registro.salvar({ usuarioId, nome: pessoa.nome, nivel, pontos: soma });
     logger.info({ usuarioId, nivel }, 'Nível de programação definido');
     return nivel;
   }
@@ -222,7 +221,8 @@ export const criarComponenteNivel = (servico: Nivel): Componente => ({
     }
     if (i.customId !== ID_CONFIRMAR) return;
     await i.deferUpdate();
-    const nivel = await servico.definir(i.user.id, respostas, cargosDe(i));
+    const nome = i.inCachedGuild() ? i.member.displayName : i.user.displayName;
+    const nivel = await servico.definir({ id: i.user.id, nome }, respostas, cargosDe(i));
     return i.editReply({
       content: `Pronto! Agora você tem o cargo **${NIVEIS_DE_PROGRAMACAO[nivel]}**. Se mudar de ideia, refaça com \`/nivel\`.`,
       components: [],
@@ -259,3 +259,10 @@ export async function garantirMensagemFixa(
   guarda.salvar(mensagem.id);
   await mensagem.pin();
 }
+
+/** Whoever leaves the server stops counting in the level distribution. */
+export const criarSaida =
+  (registro: Pick<RegistroDeNiveis, 'remover'>, guildId: string) =>
+  async (membro: { id: string; guild: { id: string } }) => {
+    if (membro.guild.id === guildId) registro.remover(membro.id);
+  };
