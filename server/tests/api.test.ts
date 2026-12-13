@@ -227,6 +227,10 @@ describe('site e painel em domínios separados', () => {
     expect(await abrir('painel.exemplo.com', '/api/sessao')).toEqual([401, undefined]);
   });
 
+  it('o endereço com www leva ao site, mantendo o caminho', async () => {
+    expect(await abrir('www.site.exemplo.com', '/blog/x?a=1')).toEqual([301, `${SITE}/blog/x?a=1`]);
+  });
+
   it('o blog no próprio site não redireciona para si mesmo', async () => {
     expect(await abrir('site.exemplo.com', '/blog/x')).toEqual([302, '/']);
   });

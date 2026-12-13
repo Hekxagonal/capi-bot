@@ -16,6 +16,8 @@ export function separarDominios(servidor: FastifyInstance, env: Ambiente) {
 
   servidor.addHook('onRequest', async (req, reply) => {
     const caminho = req.url;
+    // The www address is only another way to type the site's.
+    if (req.host === `www.${site}`) return reply.redirect(`${env.SITE_URL}${caminho}`, 301);
     const restrito = DO_PAINEL.test(caminho) && !ehApiPublica(caminho);
     if (req.host === site) {
       if (!restrito) return;

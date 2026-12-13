@@ -30,6 +30,11 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "capi" {
         hostname = var.dominio
         service  = "http://bot:3000"
       },
+      # O bot manda quem digita www para a raiz.
+      {
+        hostname = "www.${var.dominio}"
+        service  = "http://bot:3000"
+      },
       {
         service = "http_status:404"
       },
@@ -45,6 +50,15 @@ data "cloudflare_zero_trust_tunnel_cloudflared_token" "capi" {
 resource "cloudflare_dns_record" "site" {
   zone_id = data.cloudflare_zone.dominio.zone_id
   name    = var.dominio
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.capi.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}
+
+resource "cloudflare_dns_record" "www" {
+  zone_id = data.cloudflare_zone.dominio.zone_id
+  name    = "www.${var.dominio}"
   type    = "CNAME"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.capi.id}.cfargotunnel.com"
   proxied = true
