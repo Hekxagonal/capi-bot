@@ -5,6 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import secureSession from '@fastify/secure-session';
 import estaticos from '@fastify/static';
+import { DESCRICAO_DO_BLOG, IMAGEM_DA_PREVIA, tituloDaPrevia } from '@cbb/shared';
 import fastify, { LogController, type FastifyBaseLogger, type FastifyError } from 'fastify';
 import { ZodError, z } from 'zod';
 import type { Aplicacao } from '../app';
@@ -82,19 +83,17 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
       const noBlog = /^\/blog(\/|$)/.test(caminho);
       const previa = comPrevia(pagina, {
         tipo: post ? 'article' : 'website',
-        titulo: post
-          ? `${post.titulo} · Claude Builders Brasil`
-          : `${noBlog ? 'Blog' : 'Capi'} · Claude Builders Brasil`,
+        titulo: tituloDaPrevia(post?.titulo ?? (noBlog ? 'Blog' : 'Capi')),
         descricao:
           post?.resumo ||
           (noBlog
-            ? 'Artigos da comunidade Claude Builders Brasil.'
+            ? DESCRICAO_DO_BLOG
             : 'Links da Capi, o bot da comunidade Claude Builders Brasil.'),
         url: `${site}${post ? `/blog/${post.slug}` : noBlog ? '/blog' : '/'}`,
         // The cover is saved with the dashboard's address; the site serves the same image.
         imagem: post?.capaUrl
           ? post.capaUrl.replace(/^https?:\/\/[^/]+/, site)
-          : `${site}/assets/previa.png`,
+          : `${site}${IMAGEM_DA_PREVIA}`,
       });
       return reply
         .type('text/html; charset=utf-8')

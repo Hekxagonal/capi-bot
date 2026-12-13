@@ -1,11 +1,15 @@
 import {
+  DESCRICAO_DO_BLOG,
+  IMAGEM_DA_PREVIA,
   MAXIMO_IMAGEM_MB,
   MAXIMO_TAGS,
+  NOME_DO_SITE,
   postSchema,
   slugificar,
   slugSchema,
   STATUS_POST,
   TIPOS_IMAGEM,
+  tituloDaPrevia,
   type DadosPost,
   type Post,
   type StatusPost,
@@ -26,6 +30,7 @@ import {
   Select,
   Space,
   Tag,
+  theme,
   Typography,
 } from 'antd';
 import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
@@ -213,12 +218,60 @@ function Capa({ url, podeEditar, aoMudar }: PropsCapa) {
   );
 }
 
+interface PropsPrevia {
+  titulo: string;
+  resumo: string;
+  slug: string;
+  capa: string | null;
+  publicado: boolean;
+}
+
+/** The card that chat apps and social networks show when someone shares the post's link. */
+function PreviaDoCompartilhamento({ titulo, resumo, slug, capa, publicado }: PropsPrevia) {
+  const { token } = theme.useToken();
+  return (
+    <Flex vertical gap="small">
+      <div
+        style={{
+          overflow: 'hidden',
+          border: `1px solid ${token.colorBorderSecondary}`,
+          borderRadius: token.borderRadiusLG,
+          background: token.colorFillQuaternary,
+        }}
+      >
+        <img
+          src={capa ?? IMAGEM_DA_PREVIA}
+          alt=""
+          style={{ display: 'block', width: '100%', aspectRatio: '1200 / 630', objectFit: 'cover' }}
+        />
+        <Flex vertical gap={2} style={{ padding: token.paddingSM }}>
+          <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
+            {NOME_DO_SITE} · /blog/{slug || 'meu-artigo'}
+          </Typography.Text>
+          <Typography.Text strong>{tituloDaPrevia(titulo || 'Título do artigo')}</Typography.Text>
+          <Typography.Paragraph type="secondary" ellipsis={{ rows: 3 }} style={{ marginBottom: 0 }}>
+            {resumo || DESCRICAO_DO_BLOG}
+          </Typography.Paragraph>
+        </Flex>
+      </div>
+      <Typography.Text type="secondary">
+        {publicado
+          ? 'Vale depois de salvar. Cada aplicativo desenha o cartão do seu jeito e guarda a prévia por um tempo.'
+          : 'Só vale depois de publicar: o link de um rascunho mostra a prévia geral do blog.'}
+        {!capa && ' Sem capa, a imagem é a do site.'}
+      </Typography.Text>
+    </Flex>
+  );
+}
+
 function Formulario({ post }: { post: Post | null }) {
   const podeEditar = usePodeEditar();
   const navegar = useNavigate();
   const { modal } = App.useApp();
   const [form] = Form.useForm<Campos>();
   const titulo = Form.useWatch('titulo', form) ?? '';
+  const resumo = Form.useWatch('resumo', form) ?? '';
+  const slug = Form.useWatch('slug', form) ?? '';
   const [capa, setCapa] = useState(
     post?.capaId && post.capaUrl ? { id: post.capaId, url: post.capaUrl } : null,
   );
@@ -433,6 +486,15 @@ function Formulario({ post }: { post: Post | null }) {
                 Leitura de {post.tempoLeitura} min.
               </Typography.Paragraph>
             )}
+          </Card>
+          <Card title="Ao compartilhar" style={{ marginTop: 16 }}>
+            <PreviaDoCompartilhamento
+              titulo={titulo.trim()}
+              resumo={resumo.trim()}
+              slug={slug || slugificar(titulo)}
+              capa={capa?.url ?? null}
+              publicado={status === 'publicado'}
+            />
           </Card>
         </Col>
       </Row>

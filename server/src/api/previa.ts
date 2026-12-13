@@ -1,3 +1,5 @@
+import { NOME_DO_SITE } from '@cbb/shared';
+
 /** What a chat app or a social network shows when someone shares an address of the site. */
 export interface Previa {
   titulo: string;
@@ -22,7 +24,7 @@ export function comPrevia(html: string, previa: Previa) {
     `<title>${escapar(previa.titulo)}</title>`,
     meta('name', 'description', previa.descricao),
     meta('property', 'og:type', previa.tipo),
-    meta('property', 'og:site_name', 'Claude Builders Brasil'),
+    meta('property', 'og:site_name', NOME_DO_SITE),
     meta('property', 'og:locale', 'pt_BR'),
     meta('property', 'og:title', previa.titulo),
     meta('property', 'og:description', previa.descricao),
