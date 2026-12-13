@@ -17,6 +17,20 @@ const ICONES = {
     '.###....###.',
     '..#......#..',
   ],
+  blog: [
+    '.#######....',
+    '.########...',
+    '.#########..',
+    '.##########.',
+    '.##########.',
+    '.#......###.',
+    '.##########.',
+    '.#......###.',
+    '.##########.',
+    '.#....#####.',
+    '.##########.',
+    '.##########.',
+  ],
   github: [
     '...######...',
     '.##########.',
@@ -37,7 +51,7 @@ interface Atalho {
   nome: string;
   descricao: string;
   url: string;
-  /** The brand's own color, used on its icon. */
+  /** Color of the icon: the brand's own, when the link goes to another site. */
   cor: string;
   icone: keyof typeof ICONES;
 }
@@ -50,6 +64,13 @@ const ATALHOS: Atalho[] = [
     url: 'https://discord.gg/e9jUpwSrx4',
     cor: '#5865f2',
     icone: 'discord',
+  },
+  {
+    nome: 'Blog',
+    descricao: 'Posts da comunidade',
+    url: '/blog',
+    cor: '#a94f37',
+    icone: 'blog',
   },
   {
     nome: 'Código da Capi',
@@ -140,7 +161,13 @@ export function Links() {
         </div>
         <nav className="links-atalhos" aria-label="Links" data-calma>
           {ATALHOS.filter((a) => a.url).map((a) => (
-            <a key={a.nome} className="links-atalho" href={a.url} target="_blank" rel="noreferrer">
+            <a
+              key={a.nome}
+              className="links-atalho"
+              href={a.url}
+              // Only links to other sites open in a new tab.
+              {...(a.url.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })}
+            >
               <Icone nome={a.icone} cor={a.cor} />
               <span>
                 {a.nome}
