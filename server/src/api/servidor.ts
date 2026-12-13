@@ -94,9 +94,9 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
             ? DESCRICAO_DO_BLOG
             : 'Links da Capi, o bot da comunidade Claude Builders Brasil.'),
         url: `${site}${post ? `/blog/${post.slug}` : noBlog ? '/blog' : '/'}`,
-        // The cover is saved with the dashboard's address; the site serves the same image.
-        imagem: post?.capaUrl
-          ? post.capaUrl.replace(/^https?:\/\/[^/]+/, site)
+        // The image of a post is drawn from its data; the address changes when the data does.
+        imagem: post
+          ? `${site}/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`
           : `${site}${IMAGEM_DA_PREVIA}`,
       });
       return reply

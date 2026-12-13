@@ -214,13 +214,19 @@ describe('atalho /blog', () => {
 // The page only exists after "npm run build" in web.
 describe.skipIf(!existsSync(caminhoServidor('../web/dist')))('prévia do artigo', () => {
   it('o HTML do artigo já vem com o título, o resumo e o endereço dele', async () => {
-    const { servidor, publicado } = await preparar({ SITE_URL: 'https://site.exemplo.com' });
+    const { app, servidor, publicado } = await preparar({ SITE_URL: 'https://site.exemplo.com' });
     const post = publicado({ titulo: 'Olá <MCP>', resumo: 'Um resumo' });
     const html = (await servidor.inject(`/blog/${post.slug}?x=1`)).body;
     expect(html).toContain('<title>Olá &lt;MCP&gt; · Claude Builders Brasil</title>');
     expect(html).toContain('<meta property="og:description" content="Um resumo" />');
     expect(html).toContain(`content="https://site.exemplo.com/blog/${post.slug}"`);
-    expect(html).toContain('content="https://site.exemplo.com/assets/previa.png"');
+    // The image is the one drawn for the post, and its address follows the post's data.
+    const imagem = /og:image" content="([^"]+)"/.exec(html)?.[1];
+    expect(imagem).toBe(
+      `https://site.exemplo.com/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`,
+    );
+    const resposta = await servidor.inject(new URL(imagem!).pathname);
+    expect(resposta.headers['content-type']).toBe('image/png');
   });
 
   it('rascunho e endereço que não existe recebem a prévia do blog', async () => {

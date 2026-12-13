@@ -12,4 +12,5 @@ export * from './membros';
 export * from './moderacao';
 export * from './pixel-art';
 export * from './sessao';
+export * from './sprites';
 export * from './uso';

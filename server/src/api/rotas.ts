@@ -18,6 +18,7 @@ import { z } from 'zod';
 import type { Aplicacao } from '../app';
 import type { Ambiente } from '../config';
 import { registrarRotasBlog } from './blog';
+import { registrarRotasSprites } from './sprites';
 import { autorDaSessao, usuarioDaSessao } from './guarda';
 
 const pagina = z.coerce.number().int().min(1).default(1);
@@ -50,6 +51,8 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
     eventos,
     moderacao,
     blog,
+    sprites,
+    previas,
   } = app;
   const ver = {
     config: {
@@ -164,5 +167,6 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
     moderacao.testar(testarFiltrosSchema.parse(req.body).texto),
   );
 
-  registrarRotasBlog(servidor, blog, env, { ver, editar });
+  registrarRotasBlog(servidor, blog, previas, env, { ver, editar });
+  registrarRotasSprites(servidor, sprites, { ver, editar });
 }

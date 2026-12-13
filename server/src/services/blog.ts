@@ -16,7 +16,7 @@ import {
 } from '@cbb/shared';
 import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Banco } from '../db';
-import { imagens, posts, postsTags, tags } from '../db/schema';
+import { imagens, posts, postsTags, sprites, tags } from '../db/schema';
 import type { Auditoria, Autor } from './auditoria';
 import { ErroDeUso } from './erro';
 
@@ -49,11 +49,13 @@ export function consultaDeBusca(busca?: string): string | null {
     : null;
 }
 
-const resumoDaAuditoria = (p: { titulo: string; slug: string; status: string }, t: string[]) => ({
+const resumoDaAuditoria = (p: Post, t: string[]) => ({
   titulo: p.titulo,
   slug: p.slug,
   status: p.status,
   tags: t,
+  spriteId: p.spriteId,
+  corFundo: p.corFundo,
 });
 
 interface LinhaResumo {
@@ -130,6 +132,8 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
         ...colunasResumo,
         conteudo: posts.conteudo,
         capaId: posts.capaId,
+        spriteId: posts.spriteId,
+        corFundo: posts.corFundo,
         criadoEm: posts.criadoEm,
       })
       .from(posts)
@@ -141,6 +145,8 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
       ...paraResumo(linha, tagsDos([linha.id]).get(linha.id) ?? []),
       conteudo: linha.conteudo,
       capaId: linha.capaId,
+      spriteId: linha.spriteId,
+      corFundo: linha.corFundo,
       criadoEm: linha.criadoEm.toISOString(),
     };
   }
@@ -186,6 +192,12 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
     ) {
       throw new ErroDeUso('Essa imagem de capa não existe. Envie de novo.');
     }
+    if (
+      dados.spriteId &&
+      !db.select({ id: sprites.id }).from(sprites).where(eq(sprites.id, dados.spriteId)).get()
+    ) {
+      throw new ErroDeUso('Esse sprite não existe. Escolha outro na página Sprites.');
+    }
     const antes = id === null ? null : obter(id);
     const valores = {
       slug,
@@ -193,6 +205,9 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
       resumo: dados.resumo,
       conteudo: dados.conteudo,
       capaId: dados.capaId,
+      // Absent: the share image stays as it is.
+      ...(dados.spriteId !== undefined && { spriteId: dados.spriteId }),
+      ...(dados.corFundo !== undefined && { corFundo: dados.corFundo }),
       tempoLeitura: tempoDeLeitura(dados.conteudo),
       atualizadoEm: agora(),
     };

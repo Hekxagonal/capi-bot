@@ -1,5 +1,6 @@
 import type {
   DadosPost,
+  DadosPreviaPost,
   ImagemEnviada,
   PaginaPosts,
   Post,
@@ -43,6 +44,32 @@ export const useTagsBlog = () =>
   useQuery({
     queryKey: ['blog', 'tags'],
     queryFn: () => pedir<TagComContagem[]>('/api/blog/tags'),
+  });
+
+const comoEndereco = (imagem: Blob) =>
+  new Promise<string>((resolver, recusar) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolver(leitor.result as string);
+    leitor.onerror = () => recusar(new Error('Não foi possível ler a imagem.'));
+    leitor.readAsDataURL(imagem);
+  });
+
+/** The share image, drawn by the server from what is in the editor. */
+export const usePreviaPost = (dados: DadosPreviaPost) =>
+  useQuery({
+    queryKey: ['blog', 'previa', dados],
+    queryFn: async () => {
+      const resposta = await fetch('/api/blog/previa', {
+        method: 'POST',
+        body: JSON.stringify(dados),
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!resposta.ok) throw new ErroApi(resposta.status, 'Não foi possível desenhar a imagem.');
+      // As a data: address, which the page is allowed to show as an image.
+      return comoEndereco(await resposta.blob());
+    },
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
   });
 
 export const useSalvarPost = () =>

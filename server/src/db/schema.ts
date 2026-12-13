@@ -170,6 +170,20 @@ export const imagens = sqliteTable('imagens', {
   enviadoPor: text('enviado_por').notNull(),
 });
 
+/** Drawings of the capybara for the share image of the posts. Always PNG. */
+export const sprites = sqliteTable('sprites', {
+  id: idAuto(),
+  criadoEm: criadoEm(),
+  nome: text('nome').notNull(),
+  /** sha256 of the bytes: the same drawing is stored only once. */
+  hash: text('hash').notNull().unique(),
+  largura: integer('largura').notNull(),
+  altura: integer('altura').notNull(),
+  tamanho: integer('tamanho').notNull(),
+  dados: blob('dados', { mode: 'buffer' }).notNull(),
+  enviadoPor: text('enviado_por').notNull(),
+});
+
 /** Blog posts. The text search lives in the posts_busca FTS5 table, kept by triggers. */
 export const posts = sqliteTable(
   'posts',
@@ -183,6 +197,9 @@ export const posts = sqliteTable(
     resumo: text('resumo').notNull().default(''),
     conteudo: text('conteudo').notNull().default(''),
     capaId: integer('capa_id').references(() => imagens.id, { onDelete: 'set null' }),
+    /** Share image: the sprite (null is the default one) and the background color. */
+    spriteId: integer('sprite_id').references(() => sprites.id, { onDelete: 'set null' }),
+    corFundo: text('cor_fundo').notNull().default('#123b36'),
     status: text('status', { enum: ['rascunho', 'publicado'] }).notNull(),
     tempoLeitura: integer('tempo_leitura').notNull().default(1),
     autorId: text('autor_id').notNull(),

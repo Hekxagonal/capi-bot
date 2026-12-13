@@ -6,6 +6,8 @@ import {
   eventoSchema,
   filtroPostsPainelSchema,
   filtroSchema,
+  MAXIMO_SPRITE_MB,
+  nomeSpriteSchema,
   postSchema,
   restaurarConteudoSchema,
   salvarConteudoSchema,
@@ -51,6 +53,11 @@ interface Opcoes<S extends z.ZodRawShape> {
   altera?: 'sim' | 'destrutiva';
 }
 
+/** A tool that answers with a picture instead of JSON. */
+class ImagemPng {
+  constructor(readonly dados: Buffer) {}
+}
+
 const erro = (texto: string): CallToolResult => ({
   isError: true,
   content: [{ type: 'text', text: texto }],
@@ -58,7 +65,8 @@ const erro = (texto: string): CallToolResult => ({
 
 /** One MCP server per request, with only the tools this access is allowed to use. */
 export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
-  const { uso, auditoria, eventos, configuracoes, conteudo, moderacao, blog } = app;
+  const { uso, auditoria, eventos, configuracoes, conteudo, moderacao, blog, sprites, previas } =
+    app;
   const autor: Autor = { ...acesso.usuario, origem: 'mcp' };
   const servidor = new McpServer(
     { name: 'capi-painel', title: 'Painel da Capi', version: '1.0.0' },
@@ -81,6 +89,13 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
           return erro('Acesso restrito à Organização.');
         }
         const resultado = await executar(dados as z.infer<z.ZodObject<S>>);
+        if (resultado instanceof ImagemPng) {
+          return {
+            content: [
+              { type: 'image', data: resultado.dados.toString('base64'), mimeType: 'image/png' },
+            ],
+          };
+        }
         return {
           content: [{ type: 'text', text: JSON.stringify(resultado ?? { ok: true }, null, 2) }],
         };
@@ -324,6 +339,86 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
   );
 
   ferramenta(
+    'listar_sprites',
+    {
+      titulo: 'Listar sprites',
+      descricao:
+        'Desenhos da capivara que a imagem de compartilhamento de um artigo pode usar, com o ' +
+        'tamanho e em quantos artigos cada um está. O id vai em spriteId de criar_post e editar_post.',
+      entrada: {},
+    },
+    () => sprites.listar(),
+  );
+
+  ferramenta(
+    'ver_sprite',
+    {
+      titulo: 'Ver um sprite',
+      descricao: 'Mostra o desenho de um sprite, em PNG.',
+      entrada: { id },
+    },
+    (dados) => {
+      const png = sprites.dados(dados.id);
+      if (!png) throw new ErroDeUso('Esse sprite não existe.');
+      return new ImagemPng(png);
+    },
+  );
+
+  ferramenta(
+    'ver_previa_post',
+    {
+      titulo: 'Ver a imagem de compartilhamento de um artigo',
+      descricao:
+        'Mostra a imagem que aparece quando o link do artigo é compartilhado: fundo colorido, ' +
+        'sprite, título e resumo. Use depois de mudar o sprite ou a cor para conferir o resultado.',
+      entrada: { id },
+    },
+    (dados) => new ImagemPng(previas.gerar(blog.obter(dados.id))),
+  );
+
+  ferramenta(
+    'enviar_sprite',
+    {
+      titulo: 'Enviar um sprite',
+      descricao:
+        `Guarda um desenho novo da capivara. Só PNG, de preferência com fundo transparente, ` +
+        `até ${MAXIMO_SPRITE_MB} MB. O arquivo vai inteiro em base64.`,
+      entrada: {
+        nome: nomeSpriteSchema.describe('Nome que aparece na página Sprites'),
+        pngBase64: z
+          .string()
+          .max(Math.ceil((MAXIMO_SPRITE_MB * 1024 * 1024 * 4) / 3) + 4)
+          .describe('O arquivo PNG em base64, sem o prefixo data:'),
+      },
+      altera: 'sim',
+    },
+    ({ nome, pngBase64 }) =>
+      sprites.salvar(Buffer.from(pngBase64, 'base64'), nomeSpriteSchema.parse(nome), autor),
+  );
+
+  ferramenta(
+    'renomear_sprite',
+    {
+      titulo: 'Renomear um sprite',
+      descricao: 'Troca o nome de um sprite. Os artigos que o usam não mudam.',
+      entrada: { id, nome: nomeSpriteSchema },
+      altera: 'sim',
+    },
+    (dados) => sprites.renomear(dados.id, nomeSpriteSchema.parse(dados.nome), autor),
+  );
+
+  ferramenta(
+    'excluir_sprite',
+    {
+      titulo: 'Excluir um sprite',
+      descricao: 'Apaga o sprite. Os artigos que o usavam voltam ao sprite padrão. Não tem volta.',
+      entrada: { id },
+      altera: 'destrutiva',
+    },
+    (dados) => sprites.excluir(dados.id, autor),
+  );
+
+  ferramenta(
     'bloquear_membro',
     {
       titulo: 'Bloquear o acesso de alguém ao bot',
@@ -471,7 +566,8 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
       titulo: 'Criar um artigo do blog',
       descricao:
         'Cria um rascunho, com o conteúdo em Markdown. Slug vazio: feito do título. Sem capa: ' +
-        'capaId nulo. Para aparecer no site, publique com publicar_post.',
+        'capaId nulo. A imagem de compartilhamento usa spriteId (de listar_sprites; nulo é o ' +
+        'sprite padrão) e corFundo (#rrggbb). Para aparecer no site, publique com publicar_post.',
       entrada: postSchema.shape,
       altera: 'sim',
     },
@@ -483,8 +579,9 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
     {
       titulo: 'Editar um artigo do blog',
       descricao:
-        'Troca todos os dados do artigo. Leia com ver_post e envie todos os campos. Um artigo ' +
-        'publicado muda no site na hora.',
+        'Troca todos os dados do artigo. Leia com ver_post e envie todos os campos; spriteId e ' +
+        'corFundo, da imagem de compartilhamento, ficam como estão quando não são enviados. ' +
+        'Um artigo publicado muda no site na hora.',
       entrada: { id, ...postSchema.shape },
       altera: 'sim',
     },

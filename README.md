@@ -153,7 +153,7 @@ Vêm três filtros prontos: chave de API da Anthropic (remove e avisa por DM), a
 
 ## Agentes (MCP)
 
-O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros, eventos, limites, textos, moderação, blog e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros, eventos, limites, textos, moderação, blog, sprites e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
 
 Para ligar um agente:
 

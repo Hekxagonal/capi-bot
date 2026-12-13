@@ -24,6 +24,7 @@ import {
   LuNewspaper,
   LuSettings,
   LuShield,
+  LuSmile,
   LuSun,
   LuUsers,
 } from 'react-icons/lu';
@@ -82,6 +83,12 @@ const PAGINAS = [
     nome: 'Blog',
     icone: <LuNewspaper />,
     Pagina: lazy(() => import('../pages/Blog')),
+  },
+  {
+    caminho: '/sprites',
+    nome: 'Sprites',
+    icone: <LuSmile />,
+    Pagina: lazy(() => import('../pages/Sprites')),
   },
   {
     caminho: '/pixel-art',

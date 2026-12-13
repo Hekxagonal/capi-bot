@@ -1,6 +1,7 @@
 import {
+  COR_DE_FUNDO_PADRAO,
+  CORES_DE_FUNDO,
   DESCRICAO_DO_BLOG,
-  IMAGEM_DA_PREVIA,
   MAXIMO_IMAGEM_MB,
   MAXIMO_TAGS,
   NOME_DO_SITE,
@@ -20,42 +21,48 @@ import {
   Button,
   Card,
   Col,
+  ColorPicker,
   Flex,
   Form,
   Image,
   Input,
+  Modal,
   Popconfirm,
   Result,
   Row,
   Select,
   Space,
+  Spin,
   Tag,
   theme,
   Typography,
 } from 'antd';
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { LuArrowLeft, LuFileUp, LuImagePlus } from 'react-icons/lu';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   enviarImagem,
   useExcluirPost,
   usePost,
+  usePreviaPost,
   usePublicar,
   useSalvarPost,
   useTagsBlog,
 } from '../api/blog';
 import { usePodeEditar } from '../api/sessao';
+import { useSprites } from '../api/sprites';
 import { dataHora } from '../datas';
 import { lerMarkdown } from '../markdown';
 import { regra } from '../regra';
 import { useTema } from '../tema';
+import { xadrez } from './Sprites';
 
 export const corDoStatus = (status: StatusPost) => (status === 'publicado' ? 'green' : 'default');
 
 const ACEITAS = Object.keys(TIPOS_IMAGEM).join(',');
 const MAXIMO_BYTES = MAXIMO_IMAGEM_MB * 1024 * 1024;
 
-type Campos = Omit<DadosPost, 'capaId'>;
+type Campos = Omit<DadosPost, 'capaId' | 'spriteId' | 'corFundo'>;
 
 function escolherArquivos(aceitar: string, multiplos: boolean): Promise<File[]> {
   return new Promise((resolver) => {
@@ -218,17 +225,38 @@ function Capa({ url, podeEditar, aoMudar }: PropsCapa) {
   );
 }
 
+/** The value, but only after it stops changing for a moment. */
+function useAtrasado<T>(valor: T, espera: number): T {
+  const [atrasado, setAtrasado] = useState(valor);
+  useEffect(() => {
+    const relogio = setTimeout(() => setAtrasado(valor), espera);
+    return () => clearTimeout(relogio);
+  }, [valor, espera]);
+  return atrasado;
+}
+
 interface PropsPrevia {
   titulo: string;
   resumo: string;
   slug: string;
-  capa: string | null;
+  spriteId: number | null;
+  corFundo: string;
   publicado: boolean;
 }
 
 /** The card that chat apps and social networks show when someone shares the post's link. */
-function PreviaDoCompartilhamento({ titulo, resumo, slug, capa, publicado }: PropsPrevia) {
+function PreviaDoCompartilhamento(props: PropsPrevia) {
+  const { titulo, resumo, slug, spriteId, corFundo, publicado } = props;
   const { token } = theme.useToken();
+  // Typing does not ask the server for a new image at every letter.
+  const texto = useAtrasado(`${titulo}\n${resumo}`, 500);
+  const [tituloDaImagem = '', resumoDaImagem = ''] = texto.split('\n');
+  const imagem = usePreviaPost({
+    titulo: tituloDaImagem || 'Título do artigo',
+    resumo: resumoDaImagem,
+    spriteId,
+    corFundo,
+  });
   return (
     <Flex vertical gap="small">
       <div
@@ -239,11 +267,25 @@ function PreviaDoCompartilhamento({ titulo, resumo, slug, capa, publicado }: Pro
           background: token.colorFillQuaternary,
         }}
       >
-        <img
-          src={capa ?? IMAGEM_DA_PREVIA}
-          alt=""
-          style={{ display: 'block', width: '100%', aspectRatio: '1200 / 630', objectFit: 'cover' }}
-        />
+        <Spin spinning={imagem.isFetching} delay={300}>
+          {imagem.data ? (
+            <img
+              src={imagem.data}
+              alt="Imagem de compartilhamento do artigo"
+              style={{ display: 'block', width: '100%', aspectRatio: '1200 / 630' }}
+            />
+          ) : (
+            <Flex
+              justify="center"
+              align="center"
+              style={{ aspectRatio: '1200 / 630', background: corFundo, padding: token.padding }}
+            >
+              {imagem.error && (
+                <Typography.Text type="danger">{imagem.error.message}</Typography.Text>
+              )}
+            </Flex>
+          )}
+        </Spin>
         <Flex vertical gap={2} style={{ padding: token.paddingSM }}>
           <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
             {NOME_DO_SITE} · /blog/{slug || 'meu-artigo'}
@@ -258,9 +300,93 @@ function PreviaDoCompartilhamento({ titulo, resumo, slug, capa, publicado }: Pro
         {publicado
           ? 'Vale depois de salvar. Cada aplicativo desenha o cartão do seu jeito e guarda a prévia por um tempo.'
           : 'Só vale depois de publicar: o link de um rascunho mostra a prévia geral do blog.'}
-        {!capa && ' Sem capa, a imagem é a do site.'}
       </Typography.Text>
     </Flex>
+  );
+}
+
+interface PropsEscolha {
+  aberto: boolean;
+  atual: number | null;
+  aoEscolher: (id: number | null) => void;
+  aoFechar: () => void;
+}
+
+/** Picks the sprite of the share image among the ones sent in the Sprites page. */
+function EscolhaDoSprite({ aberto, atual, aoEscolher, aoFechar }: PropsEscolha) {
+  const { token } = theme.useToken();
+  const { data, isLoading } = useSprites();
+  const opcoes = [{ id: null, nome: 'Padrão', url: null }, ...(data ?? [])];
+
+  return (
+    <Modal title="Alterar Sprite" open={aberto} onCancel={aoFechar} footer={null} width={640}>
+      <Flex vertical gap="middle">
+        <Typography.Text type="secondary">
+          Envie desenhos novos na página <Link to="/sprites">Sprites</Link>.
+        </Typography.Text>
+        <Spin spinning={isLoading}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
+              gap: token.marginSM,
+            }}
+          >
+            {opcoes.map((opcao) => (
+              <button
+                key={opcao.id ?? 'padrao'}
+                type="button"
+                aria-pressed={opcao.id === atual}
+                onClick={() => {
+                  aoEscolher(opcao.id);
+                  aoFechar();
+                }}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: token.marginXS,
+                  padding: token.paddingXS,
+                  cursor: 'pointer',
+                  font: 'inherit',
+                  color: token.colorText,
+                  background: token.colorBgContainer,
+                  border: `2px solid ${opcao.id === atual ? token.colorPrimary : token.colorBorderSecondary}`,
+                  borderRadius: token.borderRadiusLG,
+                }}
+              >
+                <span
+                  style={{
+                    ...xadrez(token.colorFillSecondary),
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    height: 110,
+                    borderRadius: token.borderRadius,
+                    color: token.colorTextSecondary,
+                  }}
+                >
+                  {opcao.url ? (
+                    <img
+                      src={opcao.url}
+                      alt=""
+                      loading="lazy"
+                      style={{ maxWidth: '100%', maxHeight: 110, objectFit: 'contain' }}
+                    />
+                  ) : (
+                    'Capivara padrão'
+                  )}
+                </span>
+                <span
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
+                  {opcao.nome}
+                </span>
+              </button>
+            ))}
+          </div>
+        </Spin>
+      </Flex>
+    </Modal>
   );
 }
 
@@ -275,6 +401,9 @@ function Formulario({ post }: { post: Post | null }) {
   const [capa, setCapa] = useState(
     post?.capaId && post.capaUrl ? { id: post.capaId, url: post.capaUrl } : null,
   );
+  const [spriteId, setSpriteId] = useState(post?.spriteId ?? null);
+  const [corFundo, setCorFundo] = useState(post?.corFundo ?? COR_DE_FUNDO_PADRAO);
+  const [escolhendoSprite, setEscolhendoSprite] = useState(false);
   const [alterado, setAlterado] = useState(false);
   const salvar = useSalvarPost();
   const publicar = usePublicar(true);
@@ -301,6 +430,8 @@ function Formulario({ post }: { post: Post | null }) {
         conteudo: campos.conteudo ?? '',
         tags: campos.tags ?? [],
         capaId: capa?.id ?? null,
+        spriteId,
+        corFundo,
       };
       const salvo = await salvar.mutateAsync({ id: post?.id ?? null, dados });
       setAlterado(false);
@@ -487,15 +618,55 @@ function Formulario({ post }: { post: Post | null }) {
               </Typography.Paragraph>
             )}
           </Card>
-          <Card title="Ao compartilhar" style={{ marginTop: 16 }}>
+          <Card
+            title={
+              <Flex justify="space-between" align="center" gap="small" wrap>
+                Ao compartilhar
+                {podeEditar && (
+                  <Space size="small" wrap>
+                    <Button size="small" onClick={() => setEscolhendoSprite(true)}>
+                      Alterar Sprite
+                    </Button>
+                    <ColorPicker
+                      value={corFundo}
+                      disabledAlpha
+                      format="hex"
+                      presets={[{ label: 'Cores da comunidade', colors: CORES_DE_FUNDO }]}
+                      onChangeComplete={(cor) => {
+                        setCorFundo(cor.toHexString().slice(0, 7).toLowerCase());
+                        setAlterado(true);
+                      }}
+                    >
+                      <Button size="small">Alterar Cor do fundo</Button>
+                    </ColorPicker>
+                  </Space>
+                )}
+              </Flex>
+            }
+            styles={{
+              header: { paddingBlock: 12 },
+              title: { whiteSpace: 'normal', overflow: 'visible' },
+            }}
+            style={{ marginTop: 16 }}
+          >
             <PreviaDoCompartilhamento
               titulo={titulo.trim()}
               resumo={resumo.trim()}
               slug={slug || slugificar(titulo)}
-              capa={capa?.url ?? null}
+              spriteId={spriteId}
+              corFundo={corFundo}
               publicado={status === 'publicado'}
             />
           </Card>
+          <EscolhaDoSprite
+            aberto={escolhendoSprite}
+            atual={spriteId}
+            aoEscolher={(id) => {
+              setSpriteId(id);
+              setAlterado(true);
+            }}
+            aoFechar={() => setEscolhendoSprite(false)}
+          />
         </Col>
       </Row>
     </Form>

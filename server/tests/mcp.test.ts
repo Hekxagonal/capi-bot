@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { pino } from 'pino';
+import { PNG } from 'pngjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarServidorWeb } from '../src/api/servidor';
 import { montarAplicacao } from '../src/app';
@@ -357,6 +358,52 @@ describe('ferramentas', () => {
     expect(r.erro).toBe(true);
     expect(r.texto).toMatch(/motivo|duracaoMinutos/);
     expect(await chamar(access_token, 'excluir_filtro', { id: 99 })).toMatchObject({ erro: true });
+  });
+
+  it('cuida dos sprites e da imagem de compartilhamento do artigo', async () => {
+    const { conectar, chamar, mcp, app } = await preparar();
+    const { access_token } = await conectar();
+    const desenho = new PNG({ width: 8, height: 8 });
+    desenho.data.fill(255);
+    const pngBase64 = PNG.sync.write(desenho).toString('base64');
+
+    const enviado = await chamar(access_token, 'enviar_sprite', { nome: 'Feliz', pngBase64 });
+    const sprite = JSON.parse(enviado.texto) as { id: number; nome: string };
+    expect(sprite.nome).toBe('Feliz');
+    expect(JSON.parse((await chamar(access_token, 'listar_sprites')).texto)).toHaveLength(1);
+    expect(
+      await chamar(access_token, 'enviar_sprite', { nome: 'x', pngBase64: 'AAAA' }),
+    ).toMatchObject({ erro: true });
+
+    const criado = await chamar(access_token, 'criar_post', {
+      titulo: 'Artigo pelo agente',
+      slug: '',
+      resumo: '',
+      conteudo: 'Texto',
+      tags: [],
+      capaId: null,
+      spriteId: sprite.id,
+      corFundo: '#a94f37',
+    });
+    const post = JSON.parse(criado.texto) as { id: number };
+    expect(app.blog.obter(post.id)).toMatchObject({ spriteId: sprite.id, corFundo: '#a94f37' });
+
+    const previa = await mcp(access_token, 'tools/call', {
+      name: 'ver_previa_post',
+      arguments: { id: post.id },
+    });
+    const [imagem] = previa.json<{
+      result: { content: { type: string; mimeType: string; data: string }[] };
+    }>().result.content;
+    expect(imagem).toMatchObject({ type: 'image', mimeType: 'image/png' });
+    expect(PNG.sync.read(Buffer.from(imagem!.data, 'base64')).width).toBe(1200);
+
+    await chamar(access_token, 'excluir_sprite', { id: sprite.id });
+    expect(app.blog.obter(post.id).spriteId).toBeNull();
+    expect(app.auditoria.listar(1).itens[0]).toMatchObject({
+      acao: 'Excluiu sprite',
+      origem: 'mcp',
+    });
   });
 
   it('acesso só de leitura não vê nem chama as ferramentas que alteram', async () => {

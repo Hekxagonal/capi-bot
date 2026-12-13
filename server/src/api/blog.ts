@@ -3,6 +3,7 @@ import {
   filtroPostsSchema,
   MAXIMO_IMAGEM_MB,
   postSchema,
+  previaPostSchema,
   slugSchema,
   TIPOS_IMAGEM,
 } from '@cbb/shared';
@@ -11,6 +12,7 @@ import { z } from 'zod';
 import type { Ambiente } from '../config';
 import type { Blog } from '../services/blog';
 import { ErroDeUso } from '../services/erro';
+import type { Previas } from '../services/previas';
 import { autorDaSessao } from './guarda';
 
 const idSchema = z.object({ id: z.coerce.number().int().positive() });
@@ -20,7 +22,12 @@ const UM_ANO = 365 * 24 * 3600;
 type Nivel = { config: { nivel: 'moderacao' | 'organizacao' } };
 
 /** Read by the blog site, from its server or from the browser of the sites in BLOG_ORIGENS. */
-function registrarApiPublica(servidor: FastifyInstance, blog: Blog, origens: string[]) {
+function registrarApiPublica(
+  servidor: FastifyInstance,
+  blog: Blog,
+  previas: Previas,
+  origens: string[],
+) {
   const publico = {
     config: { nivel: 'publico' as const, rateLimit: { max: 120, timeWindow: '1 minute' } },
   };
@@ -43,6 +50,16 @@ function registrarApiPublica(servidor: FastifyInstance, blog: Blog, origens: str
       const parametros = slugParamSchema.safeParse(req.params);
       const post = parametros.success && blog.detalhar(parametros.data.slug);
       return post || naoEncontrado(reply);
+    });
+    /** The share image. The ?v= in the address changes with the post, so it can be kept. */
+    escopo.get('/api/publico/posts/:slug/previa.png', publico, async (req, reply) => {
+      const parametros = slugParamSchema.safeParse(req.params);
+      const post = parametros.success && blog.detalhar(parametros.data.slug);
+      if (!post) return naoEncontrado(reply);
+      return reply
+        .header('Cache-Control', 'public, max-age=86400')
+        .type('image/png')
+        .send(previas.gerar(post));
     });
     escopo.get('/api/publico/tags', publico, async () => blog.tags({ publico: true }));
     escopo.get<{ Params: { arquivo: string } }>(
@@ -83,10 +100,11 @@ function registrarAtalhoDoBlog(servidor: FastifyInstance, env: Ambiente) {
 export function registrarRotasBlog(
   servidor: FastifyInstance,
   blog: Blog,
+  previas: Previas,
   env: Ambiente,
   { ver, editar }: { ver: Nivel; editar: Nivel },
 ) {
-  registrarApiPublica(servidor, blog, env.BLOG_ORIGENS);
+  registrarApiPublica(servidor, blog, previas, env.BLOG_ORIGENS);
   registrarAtalhoDoBlog(servidor, env);
 
   // The image goes as the request body, with its own type, instead of multipart.
@@ -119,6 +137,13 @@ export function registrarRotasBlog(
     blog.excluir(idSchema.parse(req.params).id, autorDaSessao(req));
     return reply.code(204).send();
   });
+  /** The share image of what is in the editor, saved or not. */
+  servidor.post('/api/blog/previa', ver, async (req, reply) =>
+    reply
+      .header('Cache-Control', 'no-store')
+      .type('image/png')
+      .send(previas.gerar(previaPostSchema.parse(req.body))),
+  );
   servidor.post('/api/blog/imagens', editar, async (req) => {
     if (!Buffer.isBuffer(req.body)) throw new ErroDeUso('Envie uma imagem PNG, JPEG, GIF ou WebP.');
     return blog.salvarImagem(req.body, autorDaSessao(req));
