@@ -77,7 +77,9 @@ const falha = (
 );
 
 function Lista() {
-  const tag = new URLSearchParams(window.location.search).get('tags') ?? '';
+  const parametros = new URLSearchParams(window.location.search);
+  const tag = parametros.get('tags') ?? '';
+  const busca = (parametros.get('busca') ?? '').trim();
   const [pagina, setPagina] = useState(1);
   const [carregadas, setCarregadas] = useState<Record<number, PaginaPosts>>({});
   const [erro, setErro] = useState(false);
@@ -85,7 +87,9 @@ function Lista() {
 
   useEffect(() => {
     let vivo = true;
-    const filtro = tag ? `&tags=${encodeURIComponent(tag)}` : '';
+    const filtro =
+      (tag ? `&tags=${encodeURIComponent(tag)}` : '') +
+      (busca ? `&busca=${encodeURIComponent(busca)}` : '');
     ler<PaginaPosts>(`/api/publico/posts?pagina=${pagina}&porPagina=${POR_PAGINA}${filtro}`).then(
       (lida) => vivo && lida && setCarregadas((antes) => ({ ...antes, [pagina]: lida })),
       () => vivo && setErro(true),
@@ -93,7 +97,7 @@ function Lista() {
     return () => {
       vivo = false;
     };
-  }, [pagina, tag]);
+  }, [pagina, tag, busca]);
 
   const posts = Object.values(carregadas).flatMap((p) => p.itens);
   const total = carregadas[1]?.total ?? 0;
@@ -104,6 +108,19 @@ function Lista() {
       <h1 className="blog-titulo" data-calma>
         Blog
       </h1>
+      <form className="blog-busca" action="/blog" role="search" data-calma>
+        {tag && <input type="hidden" name="tags" value={tag} />}
+        <input
+          className="pixel-caixa"
+          type="search"
+          name="busca"
+          defaultValue={busca}
+          maxLength={100}
+          placeholder="Buscar no blog"
+          aria-label="Buscar no blog"
+        />
+        <button className="pixel-caixa">Buscar</button>
+      </form>
       {tags.length > 0 && (
         <nav className="blog-filtro" aria-label="Assuntos" data-calma>
           <ul className="blog-tags">
@@ -132,7 +149,15 @@ function Lista() {
       {erro && falha}
       {carregando && <Aviso>Carregando…</Aviso>}
       {!carregando && !erro && posts.length === 0 && (
-        <Aviso>{tag ? 'Nenhum artigo com esse assunto.' : 'Ainda não há artigos por aqui.'}</Aviso>
+        <Aviso>
+          {busca || tag ? (
+            <>
+              Nenhum artigo encontrado. <a href="/blog">Ver todos os artigos</a>
+            </>
+          ) : (
+            'Ainda não há artigos por aqui.'
+          )}
+        </Aviso>
       )}
       {!carregando && posts.length < total && (
         <button className="blog-mais pixel-caixa" onClick={() => setPagina(pagina + 1)}>

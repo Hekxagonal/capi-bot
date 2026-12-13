@@ -1,10 +1,12 @@
 import type { DadosPost, PaginaPosts, Post } from '@cbb/shared';
+import { existsSync } from 'node:fs';
 import { pino } from 'pino';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { criarServidorWeb } from '../src/api/servidor';
 import { montarAplicacao } from '../src/app';
 import { lerAmbiente } from '../src/config';
 import { abrirBanco } from '../src/db';
+import { caminhoServidor } from '../src/paths';
 import { consultaDeBusca, tempoDeLeitura, tipoPelosBytes } from '../src/services/blog';
 import { envValido, IDS } from './ambiente';
 
@@ -206,6 +208,34 @@ describe('atalho /blog', () => {
   it('sem BLOG_URL, o blog é o do próprio site e nada é redirecionado', async () => {
     const { servidor } = await preparar();
     expect((await servidor.inject('/blog/x')).headers.location).toBeUndefined();
+  });
+});
+
+// The page only exists after "npm run build" in web.
+describe.skipIf(!existsSync(caminhoServidor('../web/dist')))('prévia do artigo', () => {
+  it('o HTML do artigo já vem com o título, o resumo e o endereço dele', async () => {
+    const { servidor, publicado } = await preparar({ SITE_URL: 'https://site.exemplo.com' });
+    const post = publicado({ titulo: 'Olá <MCP>', resumo: 'Um resumo' });
+    const html = (await servidor.inject(`/blog/${post.slug}?x=1`)).body;
+    expect(html).toContain('<title>Olá &lt;MCP&gt; · Claude Builders Brasil</title>');
+    expect(html).toContain('<meta property="og:description" content="Um resumo" />');
+    expect(html).toContain(`content="https://site.exemplo.com/blog/${post.slug}"`);
+    expect(html).toContain('content="https://site.exemplo.com/assets/previa.png"');
+  });
+
+  it('rascunho e endereço que não existe recebem a prévia do blog', async () => {
+    const { app, servidor } = await preparar();
+    const rascunho = app.blog.criar(post({ titulo: 'Rascunho secreto' }), autor);
+    for (const slug of [rascunho.slug, 'nao-existe']) {
+      const html = (await servidor.inject(`/blog/${slug}`)).body;
+      expect(html).toContain('<title>Blog · Claude Builders Brasil</title>');
+      expect(html).not.toContain('secreto');
+    }
+  });
+
+  it('o painel não recebe prévia', async () => {
+    const { servidor } = await preparar();
+    expect((await servidor.inject('/painel/blog')).body).not.toContain('og:title');
   });
 });
 

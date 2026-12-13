@@ -239,3 +239,32 @@ describe('site e painel em domínios separados', () => {
     expect(await abrir('127.0.0.1:3000', '/api/sessao')).toEqual([401, undefined]);
   });
 });
+
+describe('prévia ao compartilhar', () => {
+  const pagina =
+    '<head>\n    <title>Capi</title>\n    <meta name="description" content="x" />\n  </head>';
+
+  it('põe título, resumo e imagem no HTML, sem deixar o texto virar marcação', async () => {
+    const { comPrevia } = await import('../src/api/previa');
+    const html = comPrevia(pagina, {
+      tipo: 'article',
+      titulo: 'Olá "MCP" <b>',
+      descricao: 'Um resumo & tal',
+      url: 'https://site.exemplo.com/blog/ola',
+      imagem: 'https://site.exemplo.com/api/publico/imagens/a.png',
+    });
+    expect(html).toContain('<title>Olá &quot;MCP&quot; &lt;b&gt;</title>');
+    expect(html).toContain('<meta property="og:description" content="Um resumo &amp; tal" />');
+    expect(html).toContain(
+      '<meta property="og:image" content="https://site.exemplo.com/api/publico/imagens/a.png" />',
+    );
+    expect(html.match(/name="description"/g)).toHaveLength(1);
+  });
+
+  it('a política de segurança libera as métricas da Cloudflare', async () => {
+    const { servidor } = await preparar();
+    const politica = (await servidor.inject('/api/sessao')).headers['content-security-policy'];
+    expect(politica).toContain("script-src 'self' https://static.cloudflareinsights.com");
+    expect(politica).toContain("connect-src 'self' https://cloudflareinsights.com");
+  });
+});
