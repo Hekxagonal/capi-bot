@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 z.config(z.locales.pt());
 
+export * from './agentes';
 export * from './api';
 export * from './blog';
 export * from './configuracoes';

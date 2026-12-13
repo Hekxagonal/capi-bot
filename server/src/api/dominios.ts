@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Ambiente } from '../config';
 import { ehApiPublica } from './guarda';
 
-const DO_PAINEL = /^\/(painel|auth|api)(\/|\?|$)/;
+const DO_PAINEL = /^\/(painel|auth|api|mcp|oauth|\.well-known)(\/|\?|$)/;
 const DO_BLOG = /^\/blog(\/|\?|$)/;
 
 /**

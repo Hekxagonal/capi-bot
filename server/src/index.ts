@@ -79,6 +79,7 @@ async function iniciar() {
       cron.schedule('* * * * *', () => app.eventos.enviarLembretes(), { noOverlap: true });
       app.moderacao.limpar();
       cron.schedule('0 4 * * *', () => app.moderacao.limpar(), { timezone: FUSO });
+      cron.schedule('30 4 * * *', () => app.agentes.limpar(), { timezone: FUSO });
       cron.schedule('0 9 * * *', () => ponte.avisar(textoDoResumoDiario(app.uso)), {
         timezone: FUSO,
       });

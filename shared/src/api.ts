@@ -9,7 +9,7 @@ export interface ItemAuditoria {
   criadoEm: string;
   autorId: string;
   autorNome: string;
-  origem: 'discord' | 'painel' | 'script';
+  origem: 'discord' | 'painel' | 'script' | 'mcp';
   acao: string;
   alvo: string;
   antes: unknown;

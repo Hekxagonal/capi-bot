@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAuditoria } from '../api/uso';
 import { dataHora } from '../datas';
 
-const ORIGENS = { discord: 'Discord', painel: 'Painel', script: 'Script' };
+const ORIGENS = { discord: 'Discord', painel: 'Painel', script: 'Script', mcp: 'Agente' };
 
 const Valor = ({ valor }: { valor: unknown }) => (
   <Typography.Text style={{ whiteSpace: 'pre-wrap' }}>

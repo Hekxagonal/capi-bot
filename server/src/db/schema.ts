@@ -84,7 +84,7 @@ export const auditoria = sqliteTable('auditoria', {
   criadoEm: criadoEm(),
   autorId: text('autor_id').notNull(),
   autorNome: text('autor_nome').notNull(),
-  origem: text('origem', { enum: ['discord', 'painel', 'script'] }).notNull(),
+  origem: text('origem', { enum: ['discord', 'painel', 'script', 'mcp'] }).notNull(),
   acao: text('acao').notNull(),
   alvo: text('alvo').notNull(),
   antes: text('antes', { mode: 'json' }),
@@ -211,4 +211,48 @@ export const postsTags = sqliteTable(
       .references(() => tags.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.postId, t.tagId] }), index('posts_tags_tag').on(t.tagId)],
+);
+
+/** Apps (MCP clients) that registered themselves to ask for access. Nothing here is a secret. */
+export const agentesClientes = sqliteTable('agentes_clientes', {
+  id: text('id').primaryKey(),
+  criadoEm: criadoEm(),
+  nome: text('nome').notNull(),
+  redirectUris: text('redirect_uris', { mode: 'json' }).$type<string[]>().notNull(),
+});
+
+/** One row per access a person gave to an agent. Deleting it cuts the agent off. */
+export const agentesAcessos = sqliteTable(
+  'agentes_acessos',
+  {
+    id: idAuto(),
+    criadoEm: criadoEm(),
+    clienteId: text('cliente_id').notNull(),
+    clienteNome: text('cliente_nome').notNull(),
+    usuarioId: text('usuario_id').notNull(),
+    usuarioNome: text('usuario_nome').notNull(),
+    podeEditar: integer('pode_editar', { mode: 'boolean' }).notNull(),
+    ultimoUsoEm: integer('ultimo_uso_em', { mode: 'timestamp_ms' }),
+  },
+  (t) => [index('agentes_acessos_usuario').on(t.usuarioId)],
+);
+
+/** Authorization codes, access tokens and refresh tokens. Only the sha256 is stored. */
+export const agentesCredenciais = sqliteTable(
+  'agentes_credenciais',
+  {
+    hash: text('hash').primaryKey(),
+    tipo: text('tipo', { enum: ['codigo', 'acesso', 'renovacao'] }).notNull(),
+    acessoId: integer('acesso_id')
+      .notNull()
+      .references(() => agentesAcessos.id, { onDelete: 'cascade' }),
+    expiraEm: integer('expira_em', { mode: 'timestamp_ms' }).notNull(),
+    /** Only for codes: what the token request has to repeat or prove. */
+    redirectUri: text('redirect_uri'),
+    desafio: text('desafio'),
+  },
+  (t) => [
+    index('agentes_credenciais_acesso').on(t.acessoId),
+    index('agentes_credenciais_expira').on(t.expiraEm),
+  ],
 );

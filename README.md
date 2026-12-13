@@ -151,6 +151,26 @@ A página **Moderação** do painel controla filtros que o bot aplica em toda me
 
 Vêm três filtros prontos: chave de API da Anthropic (remove e avisa por DM), anúncio de venda e cobrança (vão para revisão). Use "Testar uma mensagem" para ajustar os termos sem esperar alguém postar.
 
+## Agentes (MCP)
+
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros, eventos, limites, textos, moderação, blog e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+
+Para ligar um agente:
+
+- **Claude (claude.ai e aplicativos)**: em **Configurações > Conectores**, adicione um conector personalizado com o endereço.
+- **Claude Code**: `claude mcp add --transport http capi https://painel.seu-dominio/mcp` e depois `/mcp` para entrar.
+- **Outros agentes**: qualquer cliente de MCP remoto (Streamable HTTP) com login por OAuth.
+
+O login é obrigatório e é o mesmo do painel:
+
+- O agente abre o navegador, a pessoa entra com o Discord e escolhe a permissão: **só ler** ou **ler e alterar**. Sem o cargo que abre o painel, não há acesso.
+- O agente age como essa pessoa. O cargo é conferido de novo a cada chamada: quem perde o cargo perde o agente em até 60 segundos.
+- Toda alteração fica na auditoria no nome de quem autorizou, com a origem **Agente**.
+- A página **Agentes** mostra quem está conectado e desconecta na hora. Um agente sem uso por 30 dias é desconectado sozinho.
+- O banco guarda só o hash dos tokens. O cookie do painel não vale no `/mcp`.
+
+Com a permissão de alterar, o agente faz o que a Organização faz no painel, inclusive suspender e banir a partir de uma ocorrência. Os textos de ocorrências e artigos foram escritos por outras pessoas e chegam ao agente como dados: prefira **só ler** quando não precisar de mais.
+
 ## Variáveis de ambiente
 
 Os segredos e os IDs são obrigatórios. O bot não inicia sem eles e diz o que falta.
@@ -214,9 +234,10 @@ Foi uma escolha consciente, para o script conseguir montar o servidor. Para o di
 
 - Todo comando e toda rota declaram quem pode usar, e uma única função decide. Sem declaração, é recusado.
 - O cargo é conferido de novo a cada ação, com cache de no máximo 60 segundos.
-- O Claude não tem ferramentas: só devolve texto, que nunca vira ação no servidor.
+- O Claude que responde no Discord não tem ferramentas: só devolve texto, que nunca vira ação no servidor.
 - Nenhuma mensagem do bot consegue marcar `@everyone`, `@here` ou cargos.
-- Não existe função para apagar canais ou cargos, expulsar ou mudar cargos de membros. Suspender e banir só existem no painel, para a Organização, a partir de uma ocorrência, e nunca contra a equipe.
+- Não existe função para apagar canais ou cargos, expulsar ou mudar cargos de membros. Suspender e banir só existem no painel (e para um agente que a Organização ligou com permissão de alterar), a partir de uma ocorrência, e nunca contra a equipe.
+- Um agente só entra pelo login de uma pessoa com cargo, nunca faz mais do que ela, e pode ser desconectado na página **Agentes**.
 - Os logs guardam só metadados das perguntas, nunca o texto. O texto guardado é só o das mensagens pegas por um filtro, e por tempo limitado.
 
 ## Contribuir

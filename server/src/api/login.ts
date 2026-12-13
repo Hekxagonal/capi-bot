@@ -4,6 +4,9 @@ import { z } from 'zod';
 import type { Ambiente } from '../config';
 import type { UsuarioSessao } from './guarda';
 
+/** Page where a logged-in person allows an agent. The login may be started from it. */
+export const CAMINHO_AUTORIZAR = '/oauth/autorizar';
+
 declare module 'fastify' {
   interface FastifyInstance {
     discord: OAuth2Namespace;
@@ -59,9 +62,13 @@ export async function registrarLogin(servidor: FastifyInstance, env: Ambiente) {
       const { token } = await servidor.discord.getAccessTokenFromAuthorizationCodeFlow(req, reply);
       // Only the profile goes into the session. The access token is dropped here.
       const usuario = await buscarPerfil(token.access_token);
+      const voltarPara = req.session.get('voltarPara');
       req.session.regenerate();
       req.session.set('usuario', usuario);
-      return await reply.redirect('/painel');
+      // Only the agent authorization page asks to come back, and only to itself.
+      return await reply.redirect(
+        voltarPara?.startsWith(`${CAMINHO_AUTORIZAR}?`) ? voltarPara : '/painel',
+      );
     } catch (err) {
       req.log.warn({ motivo: err instanceof Error ? err.message : 'erro' }, 'Falha no login');
       return reply.redirect('/painel?login=falhou');

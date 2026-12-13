@@ -26,6 +26,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/secure-session": "^8.4.2",
     "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^13.2.0",
     "dayjs": "^1.11.23",
     "discord.js": "^14.28.1",

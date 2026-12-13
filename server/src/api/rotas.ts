@@ -1,5 +1,6 @@
 import {
   ABAS_OCORRENCIAS,
+  CAMINHO_MCP,
   acaoOcorrenciaSchema,
   bloqueioSchema,
   configuracoesSchema,
@@ -9,6 +10,7 @@ import {
   restaurarConteudoSchema,
   salvarConteudoSchema,
   testarFiltrosSchema,
+  type Agentes,
   type Sessao,
 } from '@cbb/shared';
 import type { FastifyInstance } from 'fastify';
@@ -40,6 +42,7 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   const {
     autorizador,
     auditoria,
+    agentes,
     configuracoes,
     conteudo,
     presets,
@@ -67,6 +70,22 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   servidor.get('/api/auditoria', ver, async (req) =>
     auditoria.listar(z.object({ pagina }).parse(req.query).pagina),
   );
+
+  servidor.get('/api/agentes', ver, async (): Promise<Agentes> => ({
+    endereco: `${env.PUBLIC_URL}${CAMINHO_MCP}`,
+    agentes: agentes.listar(),
+  }));
+  // Anyone who can open the dashboard may disconnect an agent they connected themselves.
+  servidor.delete('/api/agentes/:id', ver, async (req, reply) => {
+    const { id } = idSchema.parse(req.params);
+    const autor = autorDaSessao(req);
+    const proprio = agentes.dono(id) === autor.id;
+    if (!proprio && !(await autorizador.autorizar(autor.id, 'organizacao', 'Desconectar agente'))) {
+      return reply.code(403).send({ erro: 'Acesso restrito à Organização.' });
+    }
+    agentes.revogar(id, autor);
+    return reply.code(204).send();
+  });
 
   servidor.get('/api/membros', ver, async () => uso.membros());
   servidor.put('/api/membros/:id/bloqueio', editar, async (req, reply) => {

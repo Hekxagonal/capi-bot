@@ -16,6 +16,8 @@ import { ErroDeUso } from '../services/erro';
 import { separarDominios } from './dominios';
 import { protegerRotas } from './guarda';
 import { registrarLogin } from './login';
+import { registrarMcp } from './mcp';
+import { registrarOAuth } from './oauth';
 import { comPrevia } from './previa';
 import { registrarRotas } from './rotas';
 
@@ -62,6 +64,8 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
   protegerRotas(servidor, app.autorizador.autorizar, env.PUBLIC_URL);
   await registrarLogin(servidor, env);
   registrarRotas(servidor, app, env);
+  registrarOAuth(servidor, app, env);
+  registrarMcp(servidor, app, env, logger);
 
   servidor.setNotFoundHandler((_req, reply) => reply.code(404).send({ erro: 'Não encontrado.' }));
   const painel = caminhoServidor('../web/dist');
@@ -75,7 +79,7 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     const site = env.SITE_URL ?? env.PUBLIC_URL;
     // Any other address is the public page or a dashboard page, resolved in the browser.
     servidor.get('/*', publico, (req, reply) => {
-      if (/^\/(api|auth)\//.test(req.url)) return reply.callNotFound();
+      if (/^\/(api|auth|oauth|mcp|\.well-known)(\/|$)/.test(req.url)) return reply.callNotFound();
       if (/^\/painel(\/|\?|$)/.test(req.url)) return reply.sendFile('index.html');
       const [caminho = '/'] = req.url.split('?');
       const slug = /^\/blog\/([a-z0-9-]+)\/?$/.exec(caminho)?.[1];

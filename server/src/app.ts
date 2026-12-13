@@ -8,6 +8,7 @@ import { configuracoesPadrao, type Ambiente } from './config';
 import type { Banco } from './db';
 import { criarLimites } from './limits/limites';
 import type { Logger } from './logger';
+import { criarAgentes } from './services/agentes';
 import { criarAuditoria } from './services/auditoria';
 import { criarBlog } from './services/blog';
 import { criarConfiguracoes } from './services/configuracoes';
@@ -34,6 +35,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     avisar,
   });
   const auditoria = criarAuditoria(db, avisar);
+  const agentes = criarAgentes(db, auditoria);
   const configuracoes = criarConfiguracoes(db, auditoria, configuracoesPadrao(env));
   const conteudo = criarConteudo(db, auditoria);
   const presets = criarPresets(db, auditoria);
@@ -77,6 +79,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   return {
     autorizador,
     auditoria,
+    agentes,
     configuracoes,
     conteudo,
     presets,

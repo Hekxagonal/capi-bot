@@ -6,7 +6,7 @@ import { auditoria } from '../db/schema';
 export interface Autor {
   id: string;
   nome: string;
-  origem: 'discord' | 'painel' | 'script';
+  origem: 'discord' | 'painel' | 'script' | 'mcp';
 }
 
 export interface RegistroAuditoria {
