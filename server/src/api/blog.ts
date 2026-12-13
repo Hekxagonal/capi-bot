@@ -62,16 +62,17 @@ function registrarApiPublica(servidor: FastifyInstance, blog: Blog, origens: str
 }
 
 /**
- * The public page links to /blog. It goes to the blog site, keeping the rest of the address:
- * /blog/meu-artigo?x=1 becomes BLOG_URL/meu-artigo?x=1.
+ * The blog pages come with the site, at /blog. When BLOG_URL points to a blog somewhere else,
+ * /blog goes there instead, keeping the rest of the address: /blog/meu-artigo?x=1 becomes
+ * BLOG_URL/meu-artigo?x=1.
  */
 function registrarAtalhoDoBlog(servidor: FastifyInstance, env: Ambiente) {
   // A blog address that is this same route would send the browser around in circles.
   const proprio = [env.PUBLIC_URL, env.SITE_URL].map((origem) => `${origem}/blog`);
-  const destino = env.BLOG_URL && !proprio.includes(env.BLOG_URL) ? env.BLOG_URL : undefined;
+  const destino = env.BLOG_URL;
+  if (!destino || proprio.includes(destino)) return;
   const publico = { config: { nivel: 'publico' as const } };
   const redirecionar = (req: FastifyRequest, reply: FastifyReply) => {
-    if (!destino) return reply.redirect('/');
     const resto = req.url.replace(/^\/blog/, '');
     return reply.redirect(`${destino}${resto.startsWith('?') ? `/${resto}` : resto}`);
   };

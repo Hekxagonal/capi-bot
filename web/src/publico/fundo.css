@@ -1,0 +1,36 @@
+.cenario {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #123b36;
+  color: #fbeecb;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.cenario-tela {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+/* Corners cut in steps, like the rest of the drawing. */
+.pixel-caixa {
+  border: 4px solid #2b1a1c;
+  background: #fbeecb;
+  color: #2b1a1c;
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 4px) 100%,
+    4px 100%,
+    4px calc(100% - 4px),
+    0 calc(100% - 4px),
+    0 4px,
+    4px 4px
+  );
+}

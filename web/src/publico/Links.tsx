@@ -1,8 +1,7 @@
-import '@fontsource/press-start-2p/latin-400.css';
 import './links.css';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import capivara from '../assets/capi-energetico.png';
-import { desenharCenario, ESCALA } from './cenario';
+import { Fundo } from './Fundo';
 
 // Icons are drawn on a small grid, one character for each pixel.
 const ICONES = {
@@ -101,49 +100,9 @@ function Icone({ nome, cor }: { nome: keyof typeof ICONES; cor: string }) {
 }
 
 export function Links() {
-  const pagina = useRef<HTMLDivElement>(null);
-  const tela = useRef<HTMLCanvasElement>(null);
   const mascote = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const desenhar = () => {
-      if (!pagina.current || !tela.current || !mascote.current) return;
-      const origem = pagina.current.getBoundingClientRect();
-      const area = (elemento: Element) => {
-        const r = elemento.getBoundingClientRect();
-        return {
-          x: Math.floor((r.left - origem.left) / ESCALA),
-          y: Math.floor((r.top - origem.top) / ESCALA),
-          largura: Math.ceil(r.width / ESCALA),
-          altura: Math.ceil(r.height / ESCALA),
-        };
-      };
-      const capi = area(mascote.current);
-      const largura = Math.ceil(origem.width / ESCALA);
-      const altura = Math.ceil(origem.height / ESCALA);
-      tela.current.style.width = `${largura * ESCALA}px`;
-      tela.current.style.height = `${altura * ESCALA}px`;
-      desenharCenario(tela.current, {
-        largura,
-        altura,
-        luz: {
-          x: capi.x + Math.round(capi.largura / 2),
-          y: capi.y + Math.round(capi.altura * 0.52),
-          raio: Math.round(capi.largura * 0.56),
-        },
-        calmas: [...pagina.current.querySelectorAll('[data-calma]')].map(area),
-      });
-    };
-    const observador = new ResizeObserver(desenhar);
-    observador.observe(pagina.current!);
-    // The mascot moves down when the font arrives and the text above it changes height.
-    observador.observe(mascote.current!.parentElement!);
-    return () => observador.disconnect();
-  }, []);
-
   return (
-    <div className="links" ref={pagina}>
-      <canvas className="links-cenario" ref={tela} aria-hidden />
+    <Fundo className="links" luz={mascote}>
       <main className="links-conteudo">
         <h1 className="links-titulo" data-calma>
           Capi
@@ -163,7 +122,7 @@ export function Links() {
           {ATALHOS.filter((a) => a.url).map((a) => (
             <a
               key={a.nome}
-              className="links-atalho"
+              className="links-atalho pixel-caixa"
               href={a.url}
               // Only links to other sites open in a new tab.
               {...(a.url.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })}
@@ -177,6 +136,6 @@ export function Links() {
           ))}
         </nav>
       </main>
-    </div>
+    </Fundo>
   );
 }

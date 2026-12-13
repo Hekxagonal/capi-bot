@@ -178,7 +178,7 @@ Opcionais:
 | `TRUST_PROXY`              | `false`            | `true` se houver um proxy reverso na frente          |
 | `PAINEL_MODERACAO_LEITURA` | `false`            | `true` deixa a Moderação ver o painel, sem alterar   |
 | `SITE_URL`                 | vazio              | Domínio das páginas públicas, separado do painel     |
-| `BLOG_URL`                 | vazio              | Site público do blog, para onde `/blog` leva         |
+| `BLOG_URL`                 | vazio              | Blog em outro site, para onde `/blog` passa a levar  |
 | `BLOG_ORIGENS`             | vazio              | Sites que podem ler a API pública do blog            |
 
 Os limites abaixo são só o valor inicial. Depois que alguém salva no painel, vale o que está no painel.

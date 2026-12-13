@@ -203,9 +203,9 @@ describe('atalho /blog', () => {
     }
   });
 
-  it('sem BLOG_URL, volta para a página inicial', async () => {
+  it('sem BLOG_URL, o blog é o do próprio site e nada é redirecionado', async () => {
     const { servidor } = await preparar();
-    expect((await servidor.inject('/blog/x')).headers.location).toBe('/');
+    expect((await servidor.inject('/blog/x')).headers.location).toBeUndefined();
   });
 });
 

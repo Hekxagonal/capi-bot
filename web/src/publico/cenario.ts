@@ -49,7 +49,7 @@ export interface Area {
 interface Cena {
   largura: number;
   altura: number;
-  luz: Luz;
+  luz: Luz | null;
   /** Where text and buttons are: no star is drawn there. */
   calmas: Area[];
 }
@@ -94,7 +94,7 @@ export function desenharCenario(tela: HTMLCanvasElement, { largura, altura, luz,
     }
   }
 
-  for (let y = -luz.raio; y <= luz.raio; y++) {
+  for (let y = -(luz?.raio ?? 0); luz && y <= luz.raio; y++) {
     for (let x = -luz.raio; x <= luz.raio; x++) {
       const distancia = Math.hypot(x, y);
       if (distancia > luz.raio) continue;

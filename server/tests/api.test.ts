@@ -232,7 +232,7 @@ describe('site e painel em domínios separados', () => {
   });
 
   it('o blog no próprio site não redireciona para si mesmo', async () => {
-    expect(await abrir('site.exemplo.com', '/blog/x')).toEqual([302, '/']);
+    expect((await abrir('site.exemplo.com', '/blog/x'))[1]).toBeUndefined();
   });
 
   it('outros endereços, como o da verificação de saúde, seguem como antes', async () => {
