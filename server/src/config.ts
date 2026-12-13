@@ -51,6 +51,11 @@ const ambienteSchema = basicoSchema.extend({
   PORT: z.coerce.number().int().default(3000),
   TRUST_PROXY: booleano.default(false),
   PAINEL_MODERACAO_LEITURA: booleano.default(false),
+  /** Address of the public blog site. /blog sends people there; empty, to the home page. */
+  BLOG_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((v) => v.replace(/\/+$/, ''))
+    .optional(),
   /** Sites that may read the public blog API from the browser, separated by commas. */
   BLOG_ORIGENS: z
     .string()

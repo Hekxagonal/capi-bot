@@ -189,6 +189,26 @@ describe('API pública do blog', () => {
   });
 });
 
+describe('atalho /blog', () => {
+  it('leva para o site do blog, mantendo o resto do endereço', async () => {
+    const { servidor } = await preparar({ BLOG_URL: 'https://blog.exemplo.com/' });
+    for (const [de, para] of [
+      ['/blog', 'https://blog.exemplo.com'],
+      ['/blog/', 'https://blog.exemplo.com/'],
+      ['/blog/meu-artigo', 'https://blog.exemplo.com/meu-artigo'],
+      ['/blog?tags=mcp', 'https://blog.exemplo.com/?tags=mcp'],
+    ]) {
+      const r = await servidor.inject(de!);
+      expect([r.statusCode, r.headers.location]).toEqual([302, para]);
+    }
+  });
+
+  it('sem BLOG_URL, volta para a página inicial', async () => {
+    const { servidor } = await preparar();
+    expect((await servidor.inject('/blog/x')).headers.location).toBe('/');
+  });
+});
+
 describe('blog no painel', () => {
   it('cria, edita, publica e exclui, tudo na auditoria', async () => {
     const { app, pedir } = await preparar();

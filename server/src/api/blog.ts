@@ -61,6 +61,21 @@ function registrarApiPublica(servidor: FastifyInstance, blog: Blog, origens: str
   });
 }
 
+/**
+ * The public page links to /blog. It goes to the blog site, keeping the rest of the address:
+ * /blog/meu-artigo?x=1 becomes BLOG_URL/meu-artigo?x=1.
+ */
+function registrarAtalhoDoBlog(servidor: FastifyInstance, destino: string | undefined) {
+  const publico = { config: { nivel: 'publico' as const } };
+  const redirecionar = (req: FastifyRequest, reply: FastifyReply) => {
+    if (!destino) return reply.redirect('/');
+    const resto = req.url.replace(/^\/blog/, '');
+    return reply.redirect(`${destino}${resto.startsWith('?') ? `/${resto}` : resto}`);
+  };
+  servidor.get('/blog', publico, redirecionar);
+  servidor.get('/blog/*', publico, redirecionar);
+}
+
 export function registrarRotasBlog(
   servidor: FastifyInstance,
   blog: Blog,
@@ -68,6 +83,7 @@ export function registrarRotasBlog(
   { ver, editar }: { ver: Nivel; editar: Nivel },
 ) {
   registrarApiPublica(servidor, blog, env.BLOG_ORIGENS);
+  registrarAtalhoDoBlog(servidor, env.BLOG_URL);
 
   // The image goes as the request body, with its own type, instead of multipart.
   servidor.addContentTypeParser(
