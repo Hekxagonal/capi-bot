@@ -25,11 +25,13 @@ export interface Pessoa {
   nome: string;
 }
 
-/** Discord actions for the entry role. The bridge refuses any role outside its fixed list. */
+/** Discord actions for the automatic roles. The bridge refuses any role outside its fixed lists. */
 export interface MembrosDiscord {
   lerCargo: (cargoId: string) => Promise<CargoLido | null>;
   /** False when the person already left the server. */
   darCargo: (usuarioId: string, cargoId: string, motivo: string) => Promise<boolean>;
+  /** Only the level roles can be taken away. Membro never is. */
+  tirarCargo: (usuarioId: string, cargoId: string, motivo: string) => Promise<boolean>;
   /** People who passed the rules screening and still lack the role. Bots are left out. */
   semCargo: (cargoId: string) => Promise<Pessoa[]>;
 }
@@ -50,20 +52,14 @@ const AVISO_REPETIDO_MS = 60 * 60_000;
 /** The role is checked again every so many people, in case someone changes it mid-way. */
 const LOTE = 50;
 
-interface Dependencias {
-  cargoId: string;
-  discord: MembrosDiscord;
-  auditoria: Auditoria;
+/** Every role the bot gives on its own goes through here, right before it is given. */
+export function criarTravaDeCargos(deps: {
+  lerCargo: MembrosDiscord['lerCargo'];
   avisar: (texto: string) => void;
-  logger: Logger;
   agora?: () => number;
-}
-
-/** Gives the Membro role. It is only ever given while it grants no permission anywhere. */
-export function criarCargoDeEntrada(deps: Dependencias) {
-  const { cargoId, discord, auditoria, avisar, logger, agora = Date.now } = deps;
+}) {
+  const { lerCargo, avisar, agora = Date.now } = deps;
   const avisados = new Map<string, number>();
-  let sincronizando = false;
 
   /** A broken setup would repeat the same notice on every join, so each one waits an hour. */
   function avisarSemRepetir(texto: string) {
@@ -72,21 +68,41 @@ export function criarCargoDeEntrada(deps: Dependencias) {
     avisar(texto);
   }
 
-  async function conferirCargo() {
-    const motivo = motivoParaRecusar(await discord.lerCargo(cargoId));
+  /** Null when the role can be given. Otherwise the reason, already reported in the logs. */
+  async function conferir(cargoId: string) {
+    const motivo = motivoParaRecusar(await lerCargo(cargoId));
     if (motivo) {
       avisarSemRepetir(
-        `⚠️ Não dei o cargo de entrada: ${motivo}. Ele precisa ficar sem nenhuma permissão, nem em canais.`,
+        `⚠️ Não dei um cargo automático: ${motivo}. Ele precisa ficar sem nenhuma permissão, nem em canais.`,
       );
     }
     return motivo;
   }
 
-  /** A refusal from Discord, like the bot's role sitting below Membro, becomes a notice. */
+  /** A refusal from Discord, like the bot's role sitting too low, becomes a notice. */
   function avisarRecusa(err: unknown) {
     if (!(err instanceof ErroDeUso)) throw err;
-    avisarSemRepetir(`⚠️ Não dei o cargo de entrada: ${err.message}`);
+    avisarSemRepetir(`⚠️ Não dei um cargo automático: ${err.message}`);
   }
+
+  return { conferir, avisarRecusa };
+}
+
+export type TravaDeCargos = ReturnType<typeof criarTravaDeCargos>;
+
+interface Dependencias {
+  cargoId: string;
+  discord: MembrosDiscord;
+  trava: TravaDeCargos;
+  auditoria: Auditoria;
+  logger: Logger;
+}
+
+/** Gives the Membro role. It is only ever given while it grants no permission anywhere. */
+export function criarCargoDeEntrada(deps: Dependencias) {
+  const { cargoId, discord, trava, auditoria, logger } = deps;
+  let sincronizando = false;
+  const conferirCargo = () => trava.conferir(cargoId);
 
   async function receber(pessoa: Pessoa) {
     if (await conferirCargo()) return;
@@ -95,7 +111,7 @@ export function criarCargoDeEntrada(deps: Dependencias) {
         logger.info({ usuarioId: pessoa.id }, 'Cargo de entrada dado');
       }
     } catch (err) {
-      avisarRecusa(err);
+      trava.avisarRecusa(err);
     }
   }
 
@@ -110,7 +126,7 @@ export function criarCargoDeEntrada(deps: Dependencias) {
         } catch (err) {
           // The same refusal would repeat for everyone else, so it stops here.
           if (err instanceof ErroDeUso) {
-            avisarRecusa(err);
+            trava.avisarRecusa(err);
             break;
           }
           total.falhas++;

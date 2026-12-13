@@ -27,6 +27,14 @@ const basicoSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
+/** Roles the bot gives without anyone asking. Each must grant nothing. */
+export const CARGOS_AUTOMATICOS = [
+  'CARGO_MEMBRO_ID',
+  'CARGO_INICIANTE_ID',
+  'CARGO_INTERMEDIARIO_ID',
+  'CARGO_AVANCADO_ID',
+] as const;
+
 const ambienteSchema = basicoSchema
   .extend({
     DISCORD_CLIENT_ID: id,
@@ -44,6 +52,10 @@ const ambienteSchema = basicoSchema
     CARGO_MODERACAO_ID: id,
     /** Given by the bot to everyone who joins. It must grant nothing: the bot checks before each use. */
     CARGO_MEMBRO_ID: id,
+    /** Programming levels, chosen by each person in a questionnaire. Same rule as Membro. */
+    CARGO_INICIANTE_ID: id,
+    CARGO_INTERMEDIARIO_ID: id,
+    CARGO_AVANCADO_ID: id,
     CANAL_PERGUNTAS_ID: id,
     CANAL_BOAS_VINDAS_ID: id,
     CANAL_AGENDA_ID: id,
@@ -86,12 +98,16 @@ const ambienteSchema = basicoSchema
   .superRefine((env, ctx) => {
     // The roles the bot gives on its own can never be the staff roles or @everyone.
     const proibidos = [env.CARGO_ORGANIZACAO_ID, env.CARGO_MODERACAO_ID, env.DISCORD_GUILD_ID];
-    if (proibidos.includes(env.CARGO_MEMBRO_ID)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['CARGO_MEMBRO_ID'],
-        message: 'não pode ser o cargo da Organização, da Moderação nem o @everyone',
-      });
+    const vistos = new Set<string>();
+    for (const variavel of CARGOS_AUTOMATICOS) {
+      const valor = env[variavel];
+      const problema = proibidos.includes(valor)
+        ? 'não pode ser o cargo da Organização, da Moderação nem o @everyone'
+        : vistos.has(valor)
+          ? 'repete o ID de outro cargo automático'
+          : null;
+      vistos.add(valor);
+      if (problema) ctx.addIssue({ code: 'custom', path: [variavel], message: problema });
     }
   });
 

@@ -3,7 +3,7 @@
 Bot do Discord e painel web da **Claude Builders Brasil**, comunidade independente em português para quem constrói com o Claude. Sem vínculo oficial com a Anthropic.
 
 - Responde perguntas em #pergunte-ao-bot (menção ou `/pergunta`), cada uma no seu tópico.
-- Dá boas-vindas e o cargo Membro a quem entra, cria eventos e envia lembretes.
+- Dá boas-vindas e o cargo Membro a quem entra, pergunta o nível em programação, cria eventos e envia lembretes.
 - Controla o custo da API: limites por pessoa, teto diário em US$ e cache de prompt.
 - Tem um painel para a Organização acompanhar o uso e mudar limites, textos e eventos.
 - Monta os canais e cargos do servidor com um script.
@@ -76,7 +76,7 @@ Em **Configurações do servidor**:
 
 - **Modo Comunidade**, se o Discord recusar a ativação pelo script. Ative e rode o script de novo, porque os canais de anúncios e o palco dependem dele.
 - **Triagem de regras**, para novos membros aceitarem as regras antes de conversar.
-- **Perguntas do onboarding**, para cada pessoa escolher nível e interesses.
+- **Perguntas do onboarding**, se quiser perguntar interesses. Não pergunte o nível ali: quem cuida dele é o bot (veja [Nível em programação](#nível-em-programação)).
 - **Seu cargo**: dê o cargo **Organização** a quem vai administrar o bot. Ele dá acesso ao painel e é administrador do servidor.
 
 ## 4. Rodar
@@ -134,6 +134,7 @@ npm start
 | `/custos`         | Organização | Gasto de hoje, 7 e 30 dias, e quanto falta para o teto |
 | `/limites`        | Organização | Limites atuais                                         |
 | `/membros sincronizar` | Organização | Dá o cargo Membro a quem ainda não tem              |
+| `/nivel`          | Todos       | Responde 4 perguntas e escolhe o nível em programação  |
 
 No tópico, quem fez a pergunta continua a conversa **sem mencionar o bot**. As outras pessoas precisam mencioná-lo.
 
@@ -149,9 +150,25 @@ O bot nunca dá permissão com esse cargo. Antes de cada uso, ele confere no Dis
 - não libera nada em nenhum canal;
 - não é de uma integração.
 
-Se alguma dessas condições falhar, o bot não dá o cargo e avisa em #logs-do-bot, no máximo uma vez por hora. O bot também não inicia se `CARGO_MEMBRO_ID` for o cargo da Organização, o da Moderação ou o @everyone. O cargo do bot precisa ficar acima de Membro.
+Se alguma dessas condições falhar, o bot não dá o cargo e avisa em #logs-do-bot, no máximo uma vez por hora. O bot também não inicia se `CARGO_MEMBRO_ID` for o cargo da Organização, o da Moderação ou o @everyone. O cargo do bot precisa ficar acima de Membro e dos cargos de nível.
 
 Para quem entrou antes dessa funcionalidade, ou enquanto o bot estava fora do ar, use `/membros sincronizar`. O bot dá o cargo em segundo plano e avisa em #logs-do-bot quando termina. Cada atribuição aparece no registro de auditoria do Discord, com o motivo "Cargo de entrada, dado pela Capi".
+
+## Nível em programação
+
+A mensagem de boas-vindas traz o botão **Descobrir meu nível**. O bot também mantém uma mensagem fixada com o mesmo botão em #boas-vindas, e `/nivel` refaz o questionário a qualquer momento.
+
+O questionário tem 4 perguntas, e só quem clicou vê. Cada resposta vale de 0 a 3 pontos:
+
+| Pontos | Cargo         |
+| ------ | ------------- |
+| 0 a 4  | Iniciante     |
+| 5 a 8  | Intermediário |
+| 9 a 12 | Avançado      |
+
+O nível é declarado pela pessoa, não é uma prova. As perguntas ficam em [`server/src/bot/nivel.ts`](server/src/bot/nivel.ts).
+
+Ao confirmar, o bot dá o cargo do nível e tira os outros dois níveis. Ele nunca tira Membro nem mexe em outros cargos. Os cargos de nível seguem a mesma trava do cargo Membro: o bot confere que não têm permissões antes de cada uso e não inicia se algum ID repetir outro cargo automático.
 
 ## Moderação
 
@@ -199,6 +216,7 @@ Os segredos e os IDs são obrigatórios. O bot não inicia sem eles e diz o que 
 | `PUBLIC_URL`                                                                           | Endereço do painel                                                     |
 | `CARGO_ORGANIZACAO_ID`, `CARGO_MODERACAO_ID`                                           | Cargos que definem o acesso                                            |
 | `CARGO_MEMBRO_ID`                                                                      | Cargo dado a quem entra. Precisa ficar sem nenhuma permissão           |
+| `CARGO_INICIANTE_ID`, `CARGO_INTERMEDIARIO_ID`, `CARGO_AVANCADO_ID`                    | Cargos de nível. Também precisam ficar sem nenhuma permissão           |
 | `CANAL_PERGUNTAS_ID`, `CANAL_BOAS_VINDAS_ID`, `CANAL_AGENDA_ID`, `CANAL_LOGS_ID`       | Canais de texto em que o bot atua                                      |
 | `CANAL_PALCO_ID`, `CANAL_SALA_DE_CODIGO_ID`                                            | Canais dos eventos                                                     |
 

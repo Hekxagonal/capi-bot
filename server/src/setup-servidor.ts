@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { ChannelType, Client, Events, GatewayIntentBits } from 'discord.js';
-import { eq } from 'drizzle-orm';
 import { carregarArquivoEnv, lerAmbienteBasico, segredosDe } from './config';
 import { abrirBanco } from './db';
-import { mensagensFixas } from './db/schema';
+import { mensagensFixasNoBanco } from './db/mensagens-fixas';
 import { criarMascara } from './logger';
 import { caminhoServidor } from './paths';
 import { criarAuditoria } from './services/auditoria';
@@ -19,6 +18,9 @@ const IDS_DO_ENV = {
   CARGO_ORGANIZACAO_ID: 'Organização',
   CARGO_MODERACAO_ID: 'Moderação',
   CARGO_MEMBRO_ID: 'Membro',
+  CARGO_INICIANTE_ID: 'Iniciante',
+  CARGO_INTERMEDIARIO_ID: 'Intermediário',
+  CARGO_AVANCADO_ID: 'Avançado',
   CANAL_PERGUNTAS_ID: 'pergunte-ao-bot',
   CANAL_BOAS_VINDAS_ID: 'boas-vindas',
   CANAL_AGENDA_ID: 'agenda',
@@ -64,16 +66,11 @@ async function principal() {
     await cliente.login(env.DISCORD_TOKEN);
     await pronto;
     const guild = await cliente.guilds.fetch(env.DISCORD_GUILD_ID);
-    const servidor = criarServidorDiscord(guild, estrutura.mensagens_fixas, {
-      obter: (canal) =>
-        db.select().from(mensagensFixas).where(eq(mensagensFixas.canal, canal)).get()?.mensagemId,
-      salvar: (canal, mensagemId) =>
-        db
-          .insert(mensagensFixas)
-          .values({ canal, mensagemId })
-          .onConflictDoUpdate({ target: mensagensFixas.canal, set: { mensagemId } })
-          .run(),
-    });
+    const servidor = criarServidorDiscord(
+      guild,
+      estrutura.mensagens_fixas,
+      mensagensFixasNoBanco(db),
+    );
 
     const estado = await servidor.lerEstado();
     const passos = planejar(estrutura, estado);

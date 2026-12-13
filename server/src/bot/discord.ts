@@ -137,10 +137,33 @@ export function criarPonteDiscord(
       moderar(async () => (await guild()).bans.create(usuarioId, { reason: motivo })),
   };
 
-  /** The only roles the bot gives on its own. Anything else is refused before reaching Discord. */
-  const cargosDeEntrada = new Set([env.CARGO_MEMBRO_ID]);
-  function soDeEntrada(cargoId: string) {
-    if (!cargosDeEntrada.has(cargoId)) throw new Error(`Cargo ${cargoId} fora da lista de entrada`);
+  /** The only roles the bot touches on its own. Anything else is refused before reaching Discord. */
+  const niveis = [env.CARGO_INICIANTE_ID, env.CARGO_INTERMEDIARIO_ID, env.CARGO_AVANCADO_ID];
+  const podeDar = new Set([env.CARGO_MEMBRO_ID, ...niveis]);
+  const podeTirar = new Set(niveis);
+  function soDeEntrada(cargoId: string, lista = podeDar) {
+    if (!lista.has(cargoId))
+      throw new Error(`Cargo ${cargoId} fora da lista de cargos automáticos`);
+  }
+
+  /** A refusal the organizers can fix becomes a message; a person who left is just false. */
+  async function mudarCargo(acao: () => Promise<unknown>) {
+    try {
+      await acao();
+      return true;
+    } catch (err) {
+      switch (codigo(err)) {
+        case RESTJSONErrorCodes.UnknownMember:
+          return false;
+        case RESTJSONErrorCodes.MissingPermissions:
+        case RESTJSONErrorCodes.MissingAccess:
+          throw new ErroDeUso(
+            'o Discord recusou. O cargo do bot precisa ficar acima dos cargos automáticos.',
+          );
+        default:
+          throw err;
+      }
+    }
   }
 
   const membros: MembrosDiscord = {
@@ -168,22 +191,15 @@ export function criarPonteDiscord(
     },
     async darCargo(usuarioId, cargoId, motivo) {
       soDeEntrada(cargoId);
-      try {
-        await (await guild()).members.addRole({ user: usuarioId, role: cargoId, reason: motivo });
-        return true;
-      } catch (err) {
-        switch (codigo(err)) {
-          case RESTJSONErrorCodes.UnknownMember:
-            return false;
-          case RESTJSONErrorCodes.MissingPermissions:
-          case RESTJSONErrorCodes.MissingAccess:
-            throw new ErroDeUso(
-              'o Discord recusou. O cargo do bot precisa ficar acima do cargo de entrada.',
-            );
-          default:
-            throw err;
-        }
-      }
+      const { members } = await guild();
+      return mudarCargo(() => members.addRole({ user: usuarioId, role: cargoId, reason: motivo }));
+    },
+    async tirarCargo(usuarioId, cargoId, motivo) {
+      soDeEntrada(cargoId, podeTirar);
+      const { members } = await guild();
+      return mudarCargo(() =>
+        members.removeRole({ user: usuarioId, role: cargoId, reason: motivo }),
+      );
     },
     async semCargo(cargoId) {
       soDeEntrada(cargoId);

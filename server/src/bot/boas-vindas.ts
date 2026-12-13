@@ -1,5 +1,6 @@
 import { ChannelType, escapeMarkdown, type GuildMember } from 'discord.js';
 import { SEM_MENCOES } from './mensagens';
+import { botaoDoNivel } from './nivel';
 
 /** Fixed text: welcoming someone never calls the Claude API. */
 export function criarBoasVindas(opcoes: { guildId: string; canalId: string; texto: () => string }) {
@@ -16,6 +17,6 @@ export function criarBoasVindas(opcoes: { guildId: string; canalId: string; text
         return citado ? `<#${citado.id}>` : original;
       })
       .replaceAll('{nome}', () => escapeMarkdown(membro.displayName));
-    await canal.send({ content, allowedMentions: SEM_MENCOES });
+    await canal.send({ content, components: [botaoDoNivel()], allowedMentions: SEM_MENCOES });
   };
 }

@@ -8,10 +8,12 @@ import { criarCliente, protegerServidor } from './bot/cliente';
 import { criarTratadorDeInteracoes, registrarComandos } from './bot/comandos';
 import { criarPonteDiscord } from './bot/discord';
 import { criarEventosDeEntrada } from './bot/membros';
+import { garantirMensagemFixa } from './bot/nivel';
 import { criarFiltroDeMensagens } from './bot/moderacao';
 import { carregarArquivoEnv, lerAmbiente, segredosDe } from './config';
 import { FUSO } from './datas';
 import { abrirBanco } from './db';
+import { mensagensFixasNoBanco } from './db/mensagens-fixas';
 import { criarLogger, criarMascara } from './logger';
 
 async function iniciar() {
@@ -55,6 +57,7 @@ async function iniciar() {
       'comandos',
       criarTratadorDeInteracoes({
         comandos: app.comandos,
+        componentes: app.componentes,
         autorizar: app.autorizador.autorizar,
         guildId: env.DISCORD_GUILD_ID,
         logger,
@@ -84,6 +87,12 @@ async function iniciar() {
     seguro('início', async (pronto) => {
       logger.info({ bot: pronto.user.tag }, 'Conectado ao Discord');
       await registrarComandos(pronto, env.DISCORD_GUILD_ID, app.comandos);
+      const fixas = mensagensFixasNoBanco(db);
+      // Apart from the rest: a problem with this message must not stop the reminders below.
+      void garantirMensagemFixa(pronto, env.CANAL_BOAS_VINDAS_ID, {
+        obter: () => fixas.obter('nivel'),
+        salvar: (id) => fixas.salvar('nivel', id),
+      }).catch((err: unknown) => logger.error({ err }, 'Falha na mensagem fixa do nível'));
       cron.schedule('* * * * *', () => app.eventos.enviarLembretes(), { noOverlap: true });
       app.moderacao.limpar();
       cron.schedule('0 4 * * *', () => app.moderacao.limpar(), { timezone: FUSO });

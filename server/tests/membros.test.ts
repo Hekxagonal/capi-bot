@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   criarCargoDeEntrada,
   criarEventosDeEntrada,
+  criarTravaDeCargos,
   motivoParaRecusar,
   type CargoLido,
   type Pessoa,
@@ -25,18 +26,19 @@ function preparar(pessoasSemCargo: Pessoa[] = []) {
   const discord = {
     lerCargo: vi.fn(async () => cargo),
     darCargo: vi.fn(async (_usuarioId: string, _cargoId: string, _motivo: string) => true),
+    tirarCargo: vi.fn(async () => true),
     semCargo: vi.fn(async () => pessoasSemCargo),
   };
   const avisar = vi.fn();
   const db = abrirBanco(':memory:');
   const auditoria = criarAuditoria(db, () => {});
+  const trava = criarTravaDeCargos({ lerCargo: discord.lerCargo, avisar, agora: () => relogio });
   const servico = criarCargoDeEntrada({
     cargoId: MEMBRO,
     discord,
+    trava,
     auditoria,
-    avisar,
     logger: pino({ enabled: false }),
-    agora: () => relogio,
   });
   return { servico, discord, avisar, auditoria };
 }
@@ -51,8 +53,14 @@ describe('configuração', () => {
     ['Organização', IDS.organizacao],
     ['Moderação', IDS.moderacao],
     ['@everyone', IDS.guild],
-  ])('recusa usar o cargo da %s como cargo de entrada', (_, id) => {
+  ])('recusa usar o cargo da %s como cargo automático', (_, id) => {
     expect(() => lerAmbiente({ ...envValido, CARGO_MEMBRO_ID: id })).toThrow(/CARGO_MEMBRO_ID/);
+    expect(() => lerAmbiente({ ...envValido, CARGO_AVANCADO_ID: id })).toThrow(/CARGO_AVANCADO_ID/);
+  });
+
+  it('recusa dois cargos automáticos com o mesmo ID', () => {
+    const repetido = { ...envValido, CARGO_INICIANTE_ID: envValido.CARGO_MEMBRO_ID };
+    expect(() => lerAmbiente(repetido)).toThrow(/CARGO_INICIANTE_ID: repete/);
   });
 
   it('exige o cargo de entrada', () => {

@@ -31,6 +31,7 @@ it('todo comando registrado no Discord declara o nível de acesso', () => {
     'custos',
     'limites',
     'membros',
+    'nivel',
   ]);
   for (const { dados, acoes } of app.comandos) {
     const subcomandos = (dados.options ?? [])
@@ -85,6 +86,7 @@ it('dá boas-vindas com texto fixo, o nome da pessoa e sem marcar ninguém', asy
   await receber(membro(false));
   expect(send).toHaveBeenCalledWith({
     content: 'Oi, @everyone! Veja <#9>',
+    components: [expect.objectContaining({ components: [expect.anything()] })],
     allowedMentions: { parse: [], repliedUser: false },
   });
 });

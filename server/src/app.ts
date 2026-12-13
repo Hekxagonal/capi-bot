@@ -3,7 +3,13 @@ import { criarAutorizador } from './auth/autorizar';
 import { criarComandosDeAdministracao } from './bot/administracao';
 import type { Comando } from './bot/comandos';
 import { criarComandoEvento } from './bot/eventos';
-import { criarCargoDeEntrada, criarComandoMembros, type MembrosDiscord } from './bot/membros';
+import {
+  criarCargoDeEntrada,
+  criarComandoMembros,
+  criarTravaDeCargos,
+  type MembrosDiscord,
+} from './bot/membros';
+import { criarComandoNivel, criarComponenteNivel, criarNivel } from './bot/nivel';
 import { criarPerguntas } from './bot/perguntas';
 import { criarAnthropic, criarClaude } from './claude/cliente';
 import { configuracoesPadrao, type Ambiente } from './config';
@@ -63,11 +69,22 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     avisar,
     logger,
   });
+  const trava = criarTravaDeCargos({ lerCargo: ponte.membros.lerCargo, avisar });
   const cargoDeEntrada = criarCargoDeEntrada({
     cargoId: env.CARGO_MEMBRO_ID,
     discord: ponte.membros,
+    trava,
     auditoria,
-    avisar,
+    logger,
+  });
+  const nivel = criarNivel({
+    cargos: {
+      iniciante: env.CARGO_INICIANTE_ID,
+      intermediario: env.CARGO_INTERMEDIARIO_ID,
+      avancado: env.CARGO_AVANCADO_ID,
+    },
+    discord: ponte.membros,
+    trava,
     logger,
   });
   const limites = criarLimites({
@@ -95,7 +112,9 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     criarComandoEvento(eventos),
     ...criarComandosDeAdministracao(uso, configuracoes.obter),
     criarComandoMembros(cargoDeEntrada),
+    criarComandoNivel(),
   ];
+  const componentes = [criarComponenteNivel(nivel)];
   return {
     autorizador,
     auditoria,
@@ -110,8 +129,10 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     eventos,
     moderacao,
     cargoDeEntrada,
+    nivel,
     perguntas,
     comandos,
+    componentes,
   };
 }
 

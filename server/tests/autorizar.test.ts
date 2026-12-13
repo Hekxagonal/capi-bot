@@ -75,6 +75,7 @@ describe('comandos', () => {
     })({
       isChatInputCommand: () => true,
       isAutocomplete: () => false,
+      isMessageComponent: () => false,
       options: { getSubcommand: () => sub },
       commandName: 'custos',
       guildId,
