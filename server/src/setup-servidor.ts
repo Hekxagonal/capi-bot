@@ -18,6 +18,7 @@ const SIMBOLOS = { criar: '+', atualizar: '~', manter: '=' };
 const IDS_DO_ENV = {
   CARGO_ORGANIZACAO_ID: 'Organização',
   CARGO_MODERACAO_ID: 'Moderação',
+  CARGO_MEMBRO_ID: 'Membro',
   CANAL_PERGUNTAS_ID: 'pergunte-ao-bot',
   CANAL_BOAS_VINDAS_ID: 'boas-vindas',
   CANAL_AGENDA_ID: 'agenda',

@@ -13,6 +13,7 @@ import type { Logger } from '../logger';
 import { ErroDeUso } from '../services/erro';
 import type { AgendaDiscord } from '../services/eventos';
 import type { ModeracaoDiscord } from '../services/moderacao';
+import type { MembrosDiscord } from './membros';
 import { LIMITE_DISCORD, SEM_MENCOES } from './mensagens';
 
 const codigo = (err: unknown) => (err instanceof DiscordAPIError ? err.code : null);
@@ -136,5 +137,62 @@ export function criarPonteDiscord(
       moderar(async () => (await guild()).bans.create(usuarioId, { reason: motivo })),
   };
 
-  return { buscarCargos, avisar, agenda, moderacao };
+  /** The only roles the bot gives on its own. Anything else is refused before reaching Discord. */
+  const cargosDeEntrada = new Set([env.CARGO_MEMBRO_ID]);
+  function soDeEntrada(cargoId: string) {
+    if (!cargosDeEntrada.has(cargoId)) throw new Error(`Cargo ${cargoId} fora da lista de entrada`);
+  }
+
+  const membros: MembrosDiscord = {
+    async lerCargo(cargoId) {
+      soDeEntrada(cargoId);
+      const servidor = await guild();
+      // Fresh from the API: a permission added a minute ago must already count.
+      const cargo = await servidor.roles.fetch(cargoId, { force: true }).catch((err: unknown) => {
+        if (codigo(err) === RESTJSONErrorCodes.UnknownRole) return null;
+        throw err;
+      });
+      if (!cargo) return null;
+      const canais = await servidor.channels.fetch();
+      const canaisQueLibera = [...canais.values()]
+        .filter(
+          (c) => c && (c.permissionOverwrites.cache.get(cargoId)?.allow.bitfield ?? 0n) !== 0n,
+        )
+        .map((c) => `#${c?.name}`);
+      return {
+        nome: cargo.name,
+        permissoes: cargo.permissions.bitfield,
+        gerenciado: cargo.managed,
+        canaisQueLibera,
+      };
+    },
+    async darCargo(usuarioId, cargoId, motivo) {
+      soDeEntrada(cargoId);
+      try {
+        await (await guild()).members.addRole({ user: usuarioId, role: cargoId, reason: motivo });
+        return true;
+      } catch (err) {
+        switch (codigo(err)) {
+          case RESTJSONErrorCodes.UnknownMember:
+            return false;
+          case RESTJSONErrorCodes.MissingPermissions:
+          case RESTJSONErrorCodes.MissingAccess:
+            throw new ErroDeUso(
+              'o Discord recusou. O cargo do bot precisa ficar acima do cargo de entrada.',
+            );
+          default:
+            throw err;
+        }
+      }
+    },
+    async semCargo(cargoId) {
+      soDeEntrada(cargoId);
+      const todos = await (await guild()).members.fetch();
+      return [...todos.values()]
+        .filter((m) => !m.user.bot && !m.pending && !m.roles.cache.has(cargoId))
+        .map((m) => ({ id: m.id, nome: m.displayName }));
+    },
+  };
+
+  return { buscarCargos, avisar, agenda, moderacao, membros };
 }

@@ -20,6 +20,7 @@ async function preparar(extra: object = {}) {
     avisar: () => {},
     agenda: agenda as never,
     moderacao: {} as never,
+    membros: {} as never,
   });
   const servidor = await criarServidorWeb(app, env, logger);
   const sessao = (id: string) => {

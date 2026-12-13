@@ -21,6 +21,7 @@ const app = montarAplicacao(ambienteDeTeste(), db, pino({ enabled: false }), {
   avisar: () => {},
   agenda: {} as never,
   moderacao: {} as never,
+  membros: {} as never,
 });
 
 it('todo comando registrado no Discord declara o nível de acesso', () => {
@@ -29,6 +30,7 @@ it('todo comando registrado no Discord declara o nível de acesso', () => {
     'evento',
     'custos',
     'limites',
+    'membros',
   ]);
   for (const { dados, acoes } of app.comandos) {
     const subcomandos = (dados.options ?? [])

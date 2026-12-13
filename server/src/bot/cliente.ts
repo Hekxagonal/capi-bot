@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, type Guild } from 'discord.js';
+import { Client, Events, GatewayIntentBits, Partials, type Guild } from 'discord.js';
 import type { Logger } from '../logger';
 
 export function criarCliente() {
@@ -10,6 +10,8 @@ export function criarCliente() {
       GatewayIntentBits.GuildMembers,
       GatewayIntentBits.MessageContent,
     ],
+    // Someone who accepts the rules after a restart is not in memory; without this, the bot misses it.
+    partials: [Partials.GuildMember],
     // Safety net: no message can ping anyone unless the call explicitly allows it.
     allowedMentions: { parse: [], repliedUser: false },
   });

@@ -3,6 +3,7 @@ import { criarAutorizador } from './auth/autorizar';
 import { criarComandosDeAdministracao } from './bot/administracao';
 import type { Comando } from './bot/comandos';
 import { criarComandoEvento } from './bot/eventos';
+import { criarCargoDeEntrada, criarComandoMembros, type MembrosDiscord } from './bot/membros';
 import { criarPerguntas } from './bot/perguntas';
 import { criarAnthropic, criarClaude } from './claude/cliente';
 import { configuracoesPadrao, type Ambiente } from './config';
@@ -27,6 +28,7 @@ interface Ponte {
   avisar: (texto: string) => void;
   agenda: AgendaDiscord;
   moderacao: ModeracaoDiscord;
+  membros: MembrosDiscord;
 }
 
 /** Wires everything together. The bot and the dashboard share these same services. */
@@ -61,6 +63,13 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     avisar,
     logger,
   });
+  const cargoDeEntrada = criarCargoDeEntrada({
+    cargoId: env.CARGO_MEMBRO_ID,
+    discord: ponte.membros,
+    auditoria,
+    avisar,
+    logger,
+  });
   const limites = criarLimites({
     db,
     modelo: env.CLAUDE_MODEL,
@@ -85,6 +94,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     perguntas.comando,
     criarComandoEvento(eventos),
     ...criarComandosDeAdministracao(uso, configuracoes.obter),
+    criarComandoMembros(cargoDeEntrada),
   ];
   return {
     autorizador,
@@ -99,6 +109,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     uso,
     eventos,
     moderacao,
+    cargoDeEntrada,
     perguntas,
     comandos,
   };

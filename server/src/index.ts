@@ -7,6 +7,7 @@ import { criarBoasVindas } from './bot/boas-vindas';
 import { criarCliente, protegerServidor } from './bot/cliente';
 import { criarTratadorDeInteracoes, registrarComandos } from './bot/comandos';
 import { criarPonteDiscord } from './bot/discord';
+import { criarEventosDeEntrada } from './bot/membros';
 import { criarFiltroDeMensagens } from './bot/moderacao';
 import { carregarArquivoEnv, lerAmbiente, segredosDe } from './config';
 import { FUSO } from './datas';
@@ -26,9 +27,9 @@ async function iniciar() {
 
   /** Event handlers have no caller to catch their errors, so each one is logged here. */
   const seguro =
-    <T>(nome: string, tratar: (evento: T) => Promise<unknown>) =>
-    (evento: T) => {
-      tratar(evento).catch((err: unknown) => logger.error({ err }, `Falha em ${nome}`));
+    <A extends unknown[]>(nome: string, tratar: (...evento: A) => Promise<unknown>) =>
+    (...evento: A) => {
+      tratar(...evento).catch((err: unknown) => logger.error({ err }, `Falha em ${nome}`));
     };
 
   protegerServidor(cliente, env.DISCORD_GUILD_ID, logger);
@@ -71,6 +72,13 @@ async function iniciar() {
       }),
     ),
   );
+  const entrada = criarEventosDeEntrada(
+    app.cargoDeEntrada,
+    env.DISCORD_GUILD_ID,
+    env.CARGO_MEMBRO_ID,
+  );
+  cliente.on(Events.GuildMemberAdd, seguro('cargo de entrada', entrada.aoEntrar));
+  cliente.on(Events.GuildMemberUpdate, seguro('cargo de entrada', entrada.aoAtualizar));
   cliente.once(
     Events.ClientReady,
     seguro('início', async (pronto) => {

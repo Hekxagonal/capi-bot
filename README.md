@@ -3,7 +3,7 @@
 Bot do Discord e painel web da **Claude Builders Brasil**, comunidade independente em português para quem constrói com o Claude. Sem vínculo oficial com a Anthropic.
 
 - Responde perguntas em #pergunte-ao-bot (menção ou `/pergunta`), cada uma no seu tópico.
-- Dá boas-vindas, cria eventos e envia lembretes.
+- Dá boas-vindas e o cargo Membro a quem entra, cria eventos e envia lembretes.
 - Controla o custo da API: limites por pessoa, teto diário em US$ e cache de prompt.
 - Tem um painel para a Organização acompanhar o uso e mudar limites, textos e eventos.
 - Monta os canais e cargos do servidor com um script.
@@ -133,10 +133,25 @@ npm start
 | `/evento cancelar` | Organização | Cancela o evento e avisa em #agenda                    |
 | `/custos`         | Organização | Gasto de hoje, 7 e 30 dias, e quanto falta para o teto |
 | `/limites`        | Organização | Limites atuais                                         |
+| `/membros sincronizar` | Organização | Dá o cargo Membro a quem ainda não tem              |
 
 No tópico, quem fez a pergunta continua a conversa **sem mencionar o bot**. As outras pessoas precisam mencioná-lo.
 
 Por causa do Message Content Intent, o Discord entrega ao bot as mensagens de todos os canais. O texto de todas passa pelos filtros de moderação (abaixo); para responder, o bot só usa as que são dirigidas a ele em #pergunte-ao-bot e nos tópicos desse canal.
+
+## Cargo Membro
+
+O bot dá o cargo **Membro** a quem entra no servidor. Com a triagem de regras ligada, espera a pessoa aceitar as regras. Bots ficam de fora.
+
+O bot nunca dá permissão com esse cargo. Antes de cada uso, ele confere no Discord que o cargo:
+
+- não tem nenhuma permissão;
+- não libera nada em nenhum canal;
+- não é de uma integração.
+
+Se alguma dessas condições falhar, o bot não dá o cargo e avisa em #logs-do-bot, no máximo uma vez por hora. O bot também não inicia se `CARGO_MEMBRO_ID` for o cargo da Organização, o da Moderação ou o @everyone. O cargo do bot precisa ficar acima de Membro.
+
+Para quem entrou antes dessa funcionalidade, ou enquanto o bot estava fora do ar, use `/membros sincronizar`. O bot dá o cargo em segundo plano e avisa em #logs-do-bot quando termina. Cada atribuição aparece no registro de auditoria do Discord, com o motivo "Cargo de entrada, dado pela Capi".
 
 ## Moderação
 
@@ -183,6 +198,7 @@ Os segredos e os IDs são obrigatórios. O bot não inicia sem eles e diz o que 
 | `SESSION_SECRET`                                                                       | Cifra o cookie do painel. Mínimo de 32 caracteres                      |
 | `PUBLIC_URL`                                                                           | Endereço do painel                                                     |
 | `CARGO_ORGANIZACAO_ID`, `CARGO_MODERACAO_ID`                                           | Cargos que definem o acesso                                            |
+| `CARGO_MEMBRO_ID`                                                                      | Cargo dado a quem entra. Precisa ficar sem nenhuma permissão           |
 | `CANAL_PERGUNTAS_ID`, `CANAL_BOAS_VINDAS_ID`, `CANAL_AGENDA_ID`, `CANAL_LOGS_ID`       | Canais de texto em que o bot atua                                      |
 | `CANAL_PALCO_ID`, `CANAL_SALA_DE_CODIGO_ID`                                            | Canais dos eventos                                                     |
 

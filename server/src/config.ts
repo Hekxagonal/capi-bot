@@ -27,59 +27,73 @@ const basicoSchema = z.object({
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
-const ambienteSchema = basicoSchema.extend({
-  DISCORD_CLIENT_ID: id,
-  DISCORD_CLIENT_SECRET: segredo,
-  ANTHROPIC_API_KEY: segredo,
-  SESSION_SECRET: z.string().min(32, 'use pelo menos 32 caracteres'),
-  PUBLIC_URL: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
-  /** Address of the public pages, when they live on another host than the dashboard. */
-  SITE_URL: z
-    .url({ protocol: /^https?$/ })
-    .transform((v) => new URL(v).origin)
-    .optional(),
+const ambienteSchema = basicoSchema
+  .extend({
+    DISCORD_CLIENT_ID: id,
+    DISCORD_CLIENT_SECRET: segredo,
+    ANTHROPIC_API_KEY: segredo,
+    SESSION_SECRET: z.string().min(32, 'use pelo menos 32 caracteres'),
+    PUBLIC_URL: z.url({ protocol: /^https?$/ }).transform((v) => new URL(v).origin),
+    /** Address of the public pages, when they live on another host than the dashboard. */
+    SITE_URL: z
+      .url({ protocol: /^https?$/ })
+      .transform((v) => new URL(v).origin)
+      .optional(),
 
-  CARGO_ORGANIZACAO_ID: id,
-  CARGO_MODERACAO_ID: id,
-  CANAL_PERGUNTAS_ID: id,
-  CANAL_BOAS_VINDAS_ID: id,
-  CANAL_AGENDA_ID: id,
-  CANAL_LOGS_ID: id,
-  CANAL_PALCO_ID: id,
-  CANAL_SALA_DE_CODIGO_ID: id,
+    CARGO_ORGANIZACAO_ID: id,
+    CARGO_MODERACAO_ID: id,
+    /** Given by the bot to everyone who joins. It must grant nothing: the bot checks before each use. */
+    CARGO_MEMBRO_ID: id,
+    CANAL_PERGUNTAS_ID: id,
+    CANAL_BOAS_VINDAS_ID: id,
+    CANAL_AGENDA_ID: id,
+    CANAL_LOGS_ID: id,
+    CANAL_PALCO_ID: id,
+    CANAL_SALA_DE_CODIGO_ID: id,
 
-  CLAUDE_MODEL: z
-    .string()
-    .default('claude-haiku-5-5')
-    .refine((m) => m in PRECOS, 'modelo sem preço cadastrado em server/src/config.ts'),
-  HOST: z.string().default('127.0.0.1'),
-  PORT: z.coerce.number().int().default(3000),
-  TRUST_PROXY: booleano.default(false),
-  PAINEL_MODERACAO_LEITURA: booleano.default(false),
-  /** Address of a blog kept on another site. /blog sends people there; empty, the site's own. */
-  BLOG_URL: z
-    .url({ protocol: /^https?$/ })
-    .transform((v) => v.replace(/\/+$/, ''))
-    .optional(),
-  /** Sites that may read the public blog API from the browser, separated by commas. */
-  BLOG_ORIGENS: z
-    .string()
-    .default('')
-    .transform((v) =>
-      v
-        .split(',')
-        .map((o) => o.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.url({ protocol: /^https?$/ }).transform((o) => new URL(o).origin))),
+    CLAUDE_MODEL: z
+      .string()
+      .default('claude-haiku-5-5')
+      .refine((m) => m in PRECOS, 'modelo sem preço cadastrado em server/src/config.ts'),
+    HOST: z.string().default('127.0.0.1'),
+    PORT: z.coerce.number().int().default(3000),
+    TRUST_PROXY: booleano.default(false),
+    PAINEL_MODERACAO_LEITURA: booleano.default(false),
+    /** Address of a blog kept on another site. /blog sends people there; empty, the site's own. */
+    BLOG_URL: z
+      .url({ protocol: /^https?$/ })
+      .transform((v) => v.replace(/\/+$/, ''))
+      .optional(),
+    /** Sites that may read the public blog API from the browser, separated by commas. */
+    BLOG_ORIGENS: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url({ protocol: /^https?$/ }).transform((o) => new URL(o).origin))),
 
-  PERGUNTAS_POR_DIA: z.coerce.number().default(20),
-  INTERVALO_SEGUNDOS: z.coerce.number().default(10),
-  TETO_DIARIO_USD: z.coerce.number().default(1),
-  MAX_TOKENS: z.coerce.number().default(600),
-  TAMANHO_HISTORICO: z.coerce.number().default(4),
-  TETO_TOKENS_PROMPT: z.coerce.number().default(20_000),
-});
+    PERGUNTAS_POR_DIA: z.coerce.number().default(20),
+    INTERVALO_SEGUNDOS: z.coerce.number().default(10),
+    TETO_DIARIO_USD: z.coerce.number().default(1),
+    MAX_TOKENS: z.coerce.number().default(600),
+    TAMANHO_HISTORICO: z.coerce.number().default(4),
+    TETO_TOKENS_PROMPT: z.coerce.number().default(20_000),
+  })
+  .superRefine((env, ctx) => {
+    // The roles the bot gives on its own can never be the staff roles or @everyone.
+    const proibidos = [env.CARGO_ORGANIZACAO_ID, env.CARGO_MODERACAO_ID, env.DISCORD_GUILD_ID];
+    if (proibidos.includes(env.CARGO_MEMBRO_ID)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CARGO_MEMBRO_ID'],
+        message: 'não pode ser o cargo da Organização, da Moderação nem o @everyone',
+      });
+    }
+  });
 
 export type Ambiente = z.infer<typeof ambienteSchema>;
 export type AmbienteBasico = z.infer<typeof basicoSchema>;
