@@ -351,3 +351,23 @@ export const selos = sqliteTable(
     index('selos_assinatura_grande').on(t.assinaturaGrande),
   ],
 );
+
+/** Prompts of the public library. The tags are apart from the blog's, which drops unused ones. */
+export const prompts = sqliteTable(
+  'prompts',
+  {
+    id: idAuto(),
+    criadoEm: criadoEm(),
+    atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
+    publicadoEm: integer('publicado_em', { mode: 'timestamp_ms' }),
+    slug: text('slug').notNull(),
+    titulo: text('titulo').notNull(),
+    descricao: text('descricao').notNull(),
+    texto: text('texto').notNull(),
+    tags: text('tags', { mode: 'json' }).$type<string[]>().notNull(),
+    status: text('status', { enum: ['rascunho', 'publicado'] }).notNull(),
+    autorId: text('autor_id').notNull(),
+    autorNome: text('autor_nome').notNull(),
+  },
+  (t) => [uniqueIndex('prompts_slug').on(t.slug)],
+);

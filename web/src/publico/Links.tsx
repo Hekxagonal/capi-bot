@@ -33,6 +33,13 @@ const GRUPOS: { titulo: string; icone: NomeDoIcone; atalhos: Atalho[] }[] = [
         icone: 'blog',
       },
       {
+        nome: 'Prompts',
+        descricao: 'Prontos para copiar',
+        url: '/prompts',
+        cor: '#2b1a1c',
+        icone: 'prompts',
+      },
+      {
         nome: 'Selos',
         descricao: 'Confira se um selo é oficial',
         url: '/selos',

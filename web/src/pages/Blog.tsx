@@ -5,7 +5,8 @@ import { Link, Route, Routes, useNavigate } from 'react-router';
 import { useExcluirPost, usePosts, useTagsBlog } from '../api/blog';
 import { usePodeEditar } from '../api/sessao';
 import { dataHora } from '../datas';
-import { corDoStatus, EditorPost } from './EditorPost';
+import { corDoStatus } from '../status';
+import { EditorPost } from './EditorPost';
 
 function Lista() {
   const podeEditar = usePodeEditar();

@@ -18,6 +18,7 @@ import { z } from 'zod';
 import type { Aplicacao } from '../app';
 import type { Ambiente } from '../config';
 import { registrarRotasBlog } from './blog';
+import { registrarRotasPrompts } from './prompts';
 import { registrarRotasSelos } from './selos';
 import { registrarRotasSprites } from './sprites';
 import { autorDaSessao, usuarioDaSessao } from './guarda';
@@ -53,6 +54,7 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
     moderacao,
     niveis,
     blog,
+    prompts,
     sprites,
     previas,
     selos,
@@ -172,6 +174,7 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   );
 
   registrarRotasBlog(servidor, blog, previas, env, { ver, editar });
+  registrarRotasPrompts(servidor, prompts, { ver, editar });
   registrarRotasSprites(servidor, sprites, { ver, editar });
   registrarRotasSelos(servidor, selos, app.cargoDeExpert, { ver, editar });
 }

@@ -12,6 +12,7 @@ export * from './membros';
 export * from './moderacao';
 export * from './niveis';
 export * from './pixel-art';
+export * from './prompts';
 export * from './selos';
 export * from './sessao';
 export * from './sprites';

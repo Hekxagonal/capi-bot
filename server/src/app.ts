@@ -27,6 +27,7 @@ import { criarRegistroDeNiveis } from './services/niveis';
 import { criarPresets } from './services/presets';
 import { criarPrevias } from './services/previas';
 import { criarSelos } from './services/selos';
+import { criarPrompts } from './services/prompts';
 import { criarSprites } from './services/sprites';
 import { criarUso } from './services/uso';
 
@@ -53,6 +54,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const conteudo = criarConteudo(db, auditoria);
   const presets = criarPresets(db, auditoria);
   const blog = criarBlog({ db, auditoria, urlBase: env.PUBLIC_URL });
+  const prompts = criarPrompts({ db, auditoria });
   const sprites = criarSprites({ db, auditoria });
   const selos = criarSelos({
     db,
@@ -137,6 +139,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     conteudo,
     presets,
     blog,
+    prompts,
     sprites,
     previas,
     selos,

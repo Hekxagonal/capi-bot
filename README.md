@@ -187,6 +187,12 @@ A página **Moderação** do painel controla filtros que o bot aplica em toda me
 
 Vêm três filtros prontos: chave de API da Anthropic (remove e avisa por DM), anúncio de venda e cobrança (vão para revisão). Use "Testar uma mensagem" para ajustar os termos sem esperar alguém postar.
 
+## Prompts
+
+A página pública `/prompts` é uma biblioteca de prompts prontos para copiar, com busca por título, descrição e tag. Cada prompt tem o próprio endereço, em `/prompts/<slug>`.
+
+Quem cuida dela é a Organização, na página **Prompts** do painel ou por um agente. Um prompt nasce como rascunho e só aparece no site depois de publicado. Ao excluir um, uma cópia completa fica na Auditoria.
+
 ## Sprites
 
 O repositório não traz nenhum desenho da capivara. Eles são enviados na página **Sprites** do painel, em PNG com fundo transparente, e ficam no banco.
@@ -222,7 +228,7 @@ O desenho do cenário fica em [`server/src/selos/`](server/src/selos/desenho.ts)
 
 ## Agentes (MCP)
 
-O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, sprites, capivara dos selos e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, prompts, sprites, capivara dos selos e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
 
 Para ligar um agente:
 

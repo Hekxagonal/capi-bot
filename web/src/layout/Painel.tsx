@@ -21,6 +21,7 @@ import {
   LuImage,
   LuLayoutDashboard,
   LuListChecks,
+  LuMessageSquareText,
   LuMoon,
   LuNewspaper,
   LuSettings,
@@ -84,6 +85,12 @@ const PAGINAS = [
     nome: 'Blog',
     icone: <LuNewspaper />,
     Pagina: lazy(() => import('../pages/Blog')),
+  },
+  {
+    caminho: '/prompts',
+    nome: 'Prompts',
+    icone: <LuMessageSquareText />,
+    Pagina: lazy(() => import('../pages/Prompts')),
   },
   {
     caminho: '/sprites',

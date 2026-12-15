@@ -7,6 +7,7 @@ import secureSession from '@fastify/secure-session';
 import estaticos from '@fastify/static';
 import {
   DESCRICAO_DO_BLOG,
+  DESCRICAO_DOS_PROMPTS,
   fraseCompletaDoSelo,
   imagemNoIdioma,
   PREVIA_DOS_SELOS,
@@ -98,6 +99,16 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
           descricao: post.resumo || DESCRICAO_DO_BLOG,
           url: `${site}/blog/${post.slug}`,
           imagem: `${site}/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`,
+        };
+      }
+      const slugDoPrompt = /^\/prompts\/([a-z0-9-]+)\/?$/.exec(caminho)?.[1];
+      const prompt = slugDoPrompt && app.prompts.detalhar(slugDoPrompt);
+      if (prompt || /^\/prompts(\/|$)/.test(caminho)) {
+        return {
+          ...geral,
+          titulo: tituloDaPrevia(prompt ? prompt.titulo : 'Prompts'),
+          descricao: (prompt && prompt.descricao) || DESCRICAO_DOS_PROMPTS,
+          url: `${site}/prompts${prompt ? `/${prompt.slug}` : ''}`,
         };
       }
       const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt';

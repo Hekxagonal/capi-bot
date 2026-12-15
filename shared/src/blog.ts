@@ -58,22 +58,24 @@ export const slugSchema = z
   .max(120)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use só letras minúsculas, números e hífens');
 
+export const tagsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .refine((t) => slugificar(t) !== '', 'Tag sem letras ou números'),
+  )
+  .max(MAXIMO_TAGS);
+
 export const postSchema = z.object({
   titulo: z.string().trim().min(3).max(160),
   /** Empty: made from the title. */
   slug: z.union([slugSchema, z.literal('')]),
   resumo: z.string().trim().max(300),
   conteudo: z.string().max(200_000),
-  tags: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(40)
-        .refine((t) => slugificar(t) !== '', 'Tag sem letras ou números'),
-    )
-    .max(MAXIMO_TAGS),
+  tags: tagsSchema,
   capaId: z.number().int().positive().nullable(),
   /** Sprite of the share image. Null: the default one. Absent: stays as it is. */
   spriteId: z.number().int().positive().nullable().optional(),

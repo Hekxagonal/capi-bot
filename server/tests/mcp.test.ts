@@ -361,6 +361,24 @@ describe('ferramentas', () => {
     expect(await chamar(access_token, 'excluir_filtro', { id: 99 })).toMatchObject({ erro: true });
   });
 
+  it('cria, publica e exclui um prompt da biblioteca', async () => {
+    const { conectar, chamar, app } = await preparar();
+    const { access_token } = await conectar();
+    const criado = await chamar(access_token, 'criar_prompt', {
+      titulo: 'Prompt pelo agente',
+      slug: '',
+      descricao: '',
+      texto: 'Faça isto.',
+      tags: ['MCP'],
+    });
+    const { id } = JSON.parse(criado.texto) as { id: number };
+    expect(app.prompts.detalhar('prompt-pelo-agente')).toBeNull();
+    await chamar(access_token, 'publicar_prompt', { id });
+    expect(app.prompts.detalhar('prompt-pelo-agente')).toMatchObject({ texto: 'Faça isto.' });
+    await chamar(access_token, 'excluir_prompt', { id });
+    expect(JSON.parse((await chamar(access_token, 'listar_prompts')).texto)).toEqual([]);
+  });
+
   it('cuida dos sprites e da imagem de compartilhamento do artigo', async () => {
     const { conectar, chamar, mcp, app } = await preparar();
     const { access_token } = await conectar();

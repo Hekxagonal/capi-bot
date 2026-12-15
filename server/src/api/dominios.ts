@@ -3,7 +3,7 @@ import type { Ambiente } from '../config';
 import { ehApiPublica } from './guarda';
 
 const DO_PAINEL = /^\/(painel|auth|api|mcp|oauth|\.well-known)(\/|\?|$)/;
-const DO_SITE = /^\/(blog|selos?)(\/|\?|$)/;
+const DO_SITE = /^\/(blog|prompts|selos?)(\/|\?|$)/;
 
 /**
  * With SITE_URL, the public pages and the dashboard answer on different hosts: the site never

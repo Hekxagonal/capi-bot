@@ -13,7 +13,6 @@ import {
   tituloDaPrevia,
   type DadosPost,
   type Post,
-  type StatusPost,
 } from '@cbb/shared';
 import MDEditor, { commands, insertTextAtPosition, type ICommand } from '@uiw/react-md-editor';
 import {
@@ -57,10 +56,9 @@ import { dataHora } from '../datas';
 import { lerMarkdown } from '../markdown';
 import { TextoDoArtigo } from '../publico/TextoDoArtigo';
 import { regra } from '../regra';
+import { corDoStatus } from '../status';
 import { useTema } from '../tema';
 import { EscolhaDoSprite } from './EscolhaDoSprite';
-
-export const corDoStatus = (status: StatusPost) => (status === 'publicado' ? 'green' : 'default');
 
 const ACEITAS = Object.keys(TIPOS_IMAGEM).join(',');
 const MAXIMO_BYTES = MAXIMO_IMAGEM_MB * 1024 * 1024;

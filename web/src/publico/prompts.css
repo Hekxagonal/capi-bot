@@ -1,0 +1,31 @@
+.prompts-texto {
+  margin-top: 24px;
+}
+
+.prompts-texto pre {
+  margin: 12px 0 0;
+  padding: 16px;
+  background: #123b36;
+  color: #fbeecb;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  /* The text is read here, so the lines break instead of scrolling sideways. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompts-copiar {
+  padding: 8px 16px;
+  border-bottom-width: 8px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.prompts-copiar:hover,
+.prompts-copiar:focus-visible {
+  background: #f7c548;
+  outline: none;
+}

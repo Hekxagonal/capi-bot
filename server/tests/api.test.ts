@@ -237,6 +237,7 @@ describe('site e painel em domínios separados', () => {
     expect(await abrir('painel.exemplo.com', '/')).toEqual([302, '/painel']);
     expect(await abrir('painel.exemplo.com', '/qualquer')).toEqual([302, '/painel']);
     expect(await abrir('painel.exemplo.com', '/blog/x?a=1')).toEqual([302, `${SITE}/blog/x?a=1`]);
+    expect(await abrir('painel.exemplo.com', '/prompts/x')).toEqual([302, `${SITE}/prompts/x`]);
     expect(await abrir('painel.exemplo.com', '/api/sessao')).toEqual([401, undefined]);
   });
 

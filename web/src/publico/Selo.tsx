@@ -10,7 +10,8 @@ import {
   type SeloPublico,
   type TamanhoSelo,
 } from '@cbb/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useCopiar } from './copiar';
 import { useDados } from './dados';
 import { Fundo } from './Fundo';
 import { Icone, type NomeDoIcone } from './Icone';
@@ -55,25 +56,10 @@ function Ir({ url, ...conteudo }: PropsBotao & { url: string }) {
 }
 
 function Copiar({ texto, ...conteudo }: PropsBotao & { texto: string }) {
-  const [copiado, setCopiado] = useState(false);
-  const espera = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(espera.current), []);
-
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(texto);
-    } catch {
-      // Without permission, the person copies it by hand.
-      window.prompt(t.copieAbaixo, texto);
-      return;
-    }
-    setCopiado(true);
-    window.clearTimeout(espera.current);
-    espera.current = window.setTimeout(() => setCopiado(false), 2000);
-  }
+  const { copiado, copiar } = useCopiar(() => window.prompt(t.copieAbaixo, texto));
 
   return (
-    <button type="button" className="links-atalho pixel-caixa" onClick={() => void copiar()}>
+    <button type="button" className="links-atalho pixel-caixa" onClick={() => void copiar(texto)}>
       <Conteudo {...conteudo} nome={copiado ? t.copiado : conteudo.nome} />
     </button>
   );
