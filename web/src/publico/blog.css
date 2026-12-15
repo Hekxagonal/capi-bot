@@ -266,10 +266,59 @@
 .blog-texto img {
   display: block;
   max-width: 100%;
-  height: auto;
   margin: 0 auto;
   border: 4px solid #2b1a1c;
   box-sizing: border-box;
+}
+
+/* A height alone, as in <img height="20">, is kept. */
+.blog-texto img[width],
+.blog-texto img:not([height]) {
+  height: auto;
+}
+
+/* An <img> with a size is often a badge or an icon: no frame. */
+.blog-texto img[width],
+.blog-texto img[height] {
+  border: 0;
+}
+
+/* Inside <p align="center">, images stay side by side, as on GitHub. */
+.blog-texto [align] img {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.blog-texto img[align='left'] {
+  margin: 0 16px 8px 0;
+}
+
+.blog-texto img[align='right'] {
+  margin: 0 0 8px 16px;
+}
+
+.blog-texto details {
+  margin: 1em 0;
+  padding: 8px 12px;
+  border: 2px solid #2b1a1c;
+}
+
+.blog-texto summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.blog-texto kbd {
+  padding: 1px 6px;
+  border: 2px solid #2b1a1c;
+  border-bottom-width: 4px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.blog-texto sub,
+.blog-texto sup {
+  line-height: 0;
 }
 
 .blog-texto code {
