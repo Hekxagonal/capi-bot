@@ -3,6 +3,7 @@ import './selo.css';
 import {
   FRASES_SELO,
   htmlDoSelo,
+  imagemNoIdioma,
   linksDoSelo,
   TAMANHOS_SELO,
   type RedeSelo,
@@ -13,8 +14,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDados } from './dados';
 import { Fundo } from './Fundo';
 import { Icone, type NomeDoIcone } from './Icone';
+import { comIdioma, idiomaDaPagina, TEXTOS } from './idioma';
+import { Idiomas } from './Idiomas';
 
-const TAMANHOS = Object.entries(TAMANHOS_SELO) as [TamanhoSelo, string][];
+const TAMANHOS = Object.keys(TAMANHOS_SELO) as TamanhoSelo[];
+const idioma = idiomaDaPagina();
+const t = TEXTOS[idioma];
 
 const CORES_DAS_REDES: Record<RedeSelo, string> = {
   github: '#2b1a1c',
@@ -59,7 +64,7 @@ function Copiar({ texto, ...conteudo }: PropsBotao & { texto: string }) {
       await navigator.clipboard.writeText(texto);
     } catch {
       // Without permission, the person copies it by hand.
-      window.prompt('Copie o texto abaixo:', texto);
+      window.prompt(t.copieAbaixo, texto);
       return;
     }
     setCopiado(true);
@@ -69,7 +74,7 @@ function Copiar({ texto, ...conteudo }: PropsBotao & { texto: string }) {
 
   return (
     <button type="button" className="links-atalho pixel-caixa" onClick={() => void copiar()}>
-      <Conteudo {...conteudo} nome={copiado ? 'Copiado!' : conteudo.nome} />
+      <Conteudo {...conteudo} nome={copiado ? t.copiado : conteudo.nome} />
     </button>
   );
 }
@@ -86,27 +91,33 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
 function Oficial({ selo }: { selo: SeloPublico }) {
   const [tamanho, setTamanho] = useState<TamanhoSelo>('pequeno');
   const { tipo, nome, imagens, atualizadoEm } = selo;
-  const { url, largura } = imagens[tamanho];
-  const frase = `${nome} ${FRASES_SELO[tipo]}`;
+  const { largura } = imagens[tamanho];
+  const url = imagemNoIdioma(imagens[tamanho].url, idioma);
+  const frase = `${nome} ${FRASES_SELO[idioma][tipo]}`;
 
   return (
     <>
       <h1 className="selo-titulo" data-calma>
-        Este selo é oficial!
+        {t.oficial}
       </h1>
       <p className="links-descricao" data-calma>
         {frase}.
       </p>
+      {t.origem && (
+        <p className="links-descricao" data-calma>
+          {t.origem}
+        </p>
+      )}
       <img
         className="selo-imagem"
         // The address is the same after an edit. The date skips the copy that the browser kept.
         src={`${new URL(url).pathname}?v=${Date.parse(atualizadoEm)}`}
-        alt={`Selo: ${frase}`}
+        alt={`${t.selo}: ${frase}`}
         width={largura}
         data-calma
       />
-      <div className="selo-tamanhos" role="group" aria-label="Tamanho do selo" data-calma>
-        {TAMANHOS.map(([valor, rotulo]) => (
+      <div className="selo-opcoes selo-tamanhos" role="group" aria-label={t.tamanho} data-calma>
+        {TAMANHOS.map((valor) => (
           <button
             key={valor}
             type="button"
@@ -114,12 +125,12 @@ function Oficial({ selo }: { selo: SeloPublico }) {
             aria-pressed={valor === tamanho}
             onClick={() => setTamanho(valor)}
           >
-            {rotulo}
+            {t[valor]}
           </button>
         ))}
       </div>
       <div className="links-grupos">
-        <Grupo titulo="Links">
+        <Grupo titulo={t.links}>
           {linksDoSelo(selo).map(({ rede, nome: site, texto, url: link }) =>
             link ? (
               <Ir
@@ -137,25 +148,25 @@ function Oficial({ selo }: { selo: SeloPublico }) {
                 icone={rede}
                 cor={CORES_DAS_REDES[rede]}
                 nome={site}
-                descricao={`Copiar ${texto}`}
+                descricao={`${t.copiar} ${texto}`}
                 texto={texto.slice(1)}
               />
             ),
           )}
         </Grupo>
-        <Grupo titulo="Usar este selo">
+        <Grupo titulo={t.usar}>
           <Copiar
             icone="html"
             cor="#a94f37"
-            nome="Copiar HTML"
-            descricao="Para o README do GitHub"
-            texto={htmlDoSelo(selo, tamanho)}
+            nome={t.copiarHtml}
+            descricao={t.paraReadme}
+            texto={htmlDoSelo(selo, tamanho, idioma)}
           />
           <Copiar
             icone="imagem"
             cor="#2f8a63"
-            nome="Copiar link"
-            descricao="Endereço público da imagem"
+            nome={t.copiarLink}
+            descricao={t.enderecoDaImagem}
             texto={url}
           />
         </Grupo>
@@ -169,45 +180,36 @@ export default function Selo() {
   const { dados: selo, erro } = useDados<SeloPublico>(`/api/publico/selos/${codigo}`);
 
   useEffect(() => {
-    const titulo = selo === null ? 'Selo não encontrado' : 'Este selo é oficial!';
+    const titulo = selo === null ? t.naoEncontrado : t.oficial;
     if (selo !== undefined) document.title = `${titulo} · Claude Builders Brasil`;
   }, [selo]);
 
   return (
     <Fundo className="links">
       <main className="links-conteudo selo-conteudo">
+        <Idiomas atual={idioma} />
         {selo && <Oficial selo={selo} />}
         {selo === null && (
           <>
             <h1 className="selo-titulo" data-calma>
-              Selo não encontrado
+              {t.naoEncontrado}
             </h1>
             <p className="links-descricao" data-calma>
-              Este endereço não é de um selo oficial da comunidade, ou o selo foi excluído.
+              {t.naoEOficial}
             </p>
           </>
         )}
         {selo === undefined && (
           <p className="links-descricao" data-calma>
-            {erro ? 'Não foi possível carregar o selo. Atualize a página.' : 'Carregando…'}
+            {erro ? t.erroNoSelo : t.carregando}
           </p>
         )}
-        <nav className="links-grupos selo-saidas" aria-label="Outras páginas" data-calma>
-          <a className="links-atalho pixel-caixa" href="/selos">
-            <Conteudo
-              icone="selo"
-              cor="#2f8a63"
-              nome="Todos os selos"
-              descricao="Procure ou confira outro"
-            />
+        <nav className="links-grupos selo-saidas" aria-label={t.outrasPaginas} data-calma>
+          <a className="links-atalho pixel-caixa" href={comIdioma('/selos')}>
+            <Conteudo icone="selo" cor="#2f8a63" nome={t.todos} descricao={t.procureOutro} />
           </a>
           <a className="links-atalho pixel-caixa" href="/">
-            <Conteudo
-              icone="voltar"
-              cor="#2b1a1c"
-              nome="Voltar"
-              descricao="Para a página inicial"
-            />
+            <Conteudo icone="voltar" cor="#2b1a1c" nome={t.voltar} descricao={t.paraOInicio} />
           </a>
         </nav>
       </main>

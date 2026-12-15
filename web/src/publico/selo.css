@@ -23,23 +23,29 @@
   margin: 32px 0 16px;
 }
 
-.selo-tamanhos {
+.selo-opcoes {
   display: flex;
   gap: 8px;
+}
+
+.selo-tamanhos {
   margin-bottom: 32px;
 }
 
-.selo-tamanhos button {
+.selo-idiomas {
+  margin-bottom: 24px;
+}
+
+.selo-opcoes :is(a, button) {
   padding: 4px 12px;
   font: inherit;
+  text-decoration: none;
   font-size: 10px;
   line-height: 16px;
   cursor: pointer;
 }
 
-.selo-tamanhos button:hover,
-.selo-tamanhos button:focus-visible,
-.selo-tamanhos button[aria-pressed='true'] {
+.selo-opcoes :is(a, button):is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]) {
   background: #f7c548;
   outline: none;
 }

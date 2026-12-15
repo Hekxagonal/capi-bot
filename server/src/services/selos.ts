@@ -9,6 +9,7 @@ import {
   type DadosArteSelo,
   type DadosSelo,
   type FiltroSelos,
+  type IdiomaSelo,
   type PaginaSelos,
   type Selo,
   type SeloPublico,
@@ -16,7 +17,7 @@ import {
   type TipoSelo,
   type VerificacaoSelo,
 } from '@cbb/shared';
-import { and, desc, eq, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { PNG } from 'pngjs';
 import type { Banco } from '../db';
 import { selos, selosArtes } from '../db/schema';
@@ -175,6 +176,20 @@ export function criarSelos({
   };
   /** Public images already drawn. The oldest one leaves when there are too many. */
   const prontas = new Map<string, Buffer>();
+  /** The database has the signatures in Portuguese. These ones come from the drawing. */
+  const assinaturasEmIngles = new Map<string, string[]>();
+  const emIngles = (selo: Linha) => {
+    const chave = `${selo.codigo},${selo.atualizadoEm.getTime()}`;
+    let assinaturas = assinaturasEmIngles.get(chave);
+    if (!assinaturas) {
+      const arte = arteDoSelo(selo.arteId);
+      assinaturas = (['pequeno', 'grande'] as const).map((tamanho) =>
+        desenharSelo(selo, tamanho, arte, 'en').assinatura(),
+      );
+      assinaturasEmIngles.set(chave, assinaturas);
+    }
+    return assinaturas;
+  };
   const paginaDe = (codigo: string) => `${site}/selo/${codigo}`;
   const paraSelo = ({ arteId, codigo, ...linha }: Linha): Selo => ({
     ...linha,
@@ -391,13 +406,16 @@ export function criarSelos({
     },
 
     /** Drawing takes a while, and any README can ask for it, so the last ones are kept. */
-    imagemPublica(codigo: string, tamanho: TamanhoSelo, escala: number): Buffer | null {
+    imagemPublica(
+      codigo: string,
+      { tamanho, escala, idioma }: { tamanho: TamanhoSelo; escala: number; idioma: IdiomaSelo },
+    ): Buffer | null {
       const selo = peloCodigo(codigo);
       if (!selo) return null;
-      const chave = [codigo, selo.atualizadoEm.getTime(), tamanho, escala].join();
+      const chave = [codigo, selo.atualizadoEm.getTime(), tamanho, escala, idioma].join();
       let imagem = prontas.get(chave);
       if (!imagem) {
-        imagem = desenharSelo(selo, tamanho, arteDoSelo(selo.arteId)).paraPng(escala);
+        imagem = desenharSelo(selo, tamanho, arteDoSelo(selo.arteId), idioma).paraPng(escala);
         if (prontas.size >= MAXIMO_PRONTAS) prontas.delete(prontas.keys().next().value!);
         prontas.set(chave, imagem);
       }
@@ -410,19 +428,27 @@ export function criarSelos({
     /** Compares the pixels with the ones of every seal issued, whatever the file name says. */
     verificar(dados: Buffer): VerificacaoSelo {
       const png = abrirPng(dados);
-      for (const escala of png ? ESCALAS : []) {
-        const assinatura = Grade.dePng(png!, escala)?.assinatura();
-        if (!assinatura) continue;
-        const linha = db
+      const assinaturas = (png ? ESCALAS : []).flatMap(
+        (escala) => Grade.dePng(png!, escala)?.assinatura() ?? [],
+      );
+      if (!assinaturas.length) return { selo: null };
+      const linha =
+        db
           .select(colunas)
           .from(selos)
           .where(
-            or(eq(selos.assinaturaPequeno, assinatura), eq(selos.assinaturaGrande, assinatura)),
+            or(
+              inArray(selos.assinaturaPequeno, assinaturas),
+              inArray(selos.assinaturaGrande, assinaturas),
+            ),
           )
-          .get();
-        if (linha) return { selo: paraSelo(linha) };
-      }
-      return { selo: null };
+          .get() ??
+        db
+          .select(colunas)
+          .from(selos)
+          .all()
+          .find((selo) => emIngles(selo).some((dela) => assinaturas.includes(dela)));
+      return { selo: linha ? paraSelo(linha) : null };
     },
   };
 }

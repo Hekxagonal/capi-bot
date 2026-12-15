@@ -5,7 +5,13 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import secureSession from '@fastify/secure-session';
 import estaticos from '@fastify/static';
-import { DESCRICAO_DO_BLOG, DESCRICAO_DOS_SELOS, FRASES_SELO, tituloDaPrevia } from '@cbb/shared';
+import {
+  DESCRICAO_DO_BLOG,
+  fraseCompletaDoSelo,
+  imagemNoIdioma,
+  PREVIA_DOS_SELOS,
+  tituloDaPrevia,
+} from '@cbb/shared';
 import fastify, { LogController, type FastifyBaseLogger, type FastifyError } from 'fastify';
 import { ZodError, z } from 'zod';
 import type { Aplicacao } from '../app';
@@ -78,7 +84,7 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     const pagina = readFileSync(join(painel, 'index.html'), 'utf8');
     const site = env.SITE_URL ?? env.PUBLIC_URL;
     /** What shows when someone shares the address. The images change address with the data. */
-    const previaDe = (caminho: string): Previa => {
+    const previaDe = (caminho: string, parametros: URLSearchParams): Previa => {
       const geral = {
         tipo: 'website' as const,
         imagem: `${site}/api/publico/previa.png?v=${app.previas.versaoGeral()}`,
@@ -94,23 +100,27 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
           imagem: `${site}/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`,
         };
       }
+      const idioma = parametros.get('lang') === 'en' ? 'en' : 'pt';
+      const noIdioma = (url: string) => (idioma === 'en' ? `${url}?lang=en` : url);
       const codigo = /^\/selo\/(\w+)\/?$/.exec(caminho)?.[1];
       const selo = codigo && app.selos.publico(codigo);
       if (selo) {
         return {
           tipo: 'website',
-          titulo: tituloDaPrevia('Este selo é oficial!'),
-          descricao: `${selo.nome} ${FRASES_SELO[selo.tipo]} Claude Builders Brasil.`,
-          url: selo.pagina,
-          imagem: `${selo.imagens.grande.url}?v=${Date.parse(selo.atualizadoEm)}`,
+          idioma,
+          titulo: tituloDaPrevia(PREVIA_DOS_SELOS[idioma].oficial),
+          descricao: `${fraseCompletaDoSelo(selo, idioma)}.`,
+          url: noIdioma(selo.pagina),
+          imagem: `${imagemNoIdioma(selo.imagens.grande.url, idioma)}?v=${Date.parse(selo.atualizadoEm)}`,
         };
       }
       if (/^\/selos\/?$/.test(caminho)) {
         return {
           ...geral,
-          titulo: tituloDaPrevia('Selos oficiais'),
-          descricao: DESCRICAO_DOS_SELOS,
-          url: `${site}/selos`,
+          idioma,
+          titulo: tituloDaPrevia(PREVIA_DOS_SELOS[idioma].lista),
+          descricao: PREVIA_DOS_SELOS[idioma].descricao,
+          url: noIdioma(`${site}/selos`),
         };
       }
       const noBlog = /^\/blog(\/|$)/.test(caminho);
@@ -127,11 +137,11 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     servidor.get('/*', publico, (req, reply) => {
       if (/^\/(api|auth|oauth|mcp|\.well-known)(\/|$)/.test(req.url)) return reply.callNotFound();
       if (/^\/painel(\/|\?|$)/.test(req.url)) return reply.sendFile('index.html');
-      const [caminho = '/'] = req.url.split('?');
+      const [caminho = '/', parametros] = req.url.split('?');
       return reply
         .type('text/html; charset=utf-8')
         .header('Cache-Control', 'no-cache')
-        .send(comPrevia(pagina, previaDe(caminho)));
+        .send(comPrevia(pagina, previaDe(caminho, new URLSearchParams(parametros))));
     });
   }
   return servidor;

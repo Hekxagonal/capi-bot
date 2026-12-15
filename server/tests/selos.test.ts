@@ -1,5 +1,6 @@
 import {
   htmlDoSelo,
+  imagemNoIdioma,
   previaSeloSchema,
   linksDoSelo,
   seloSchema,
@@ -569,9 +570,62 @@ describe('página pública do selo', () => {
     const r = await semLogin(servidor, pagina.replace('/selo/', '/api/publico/selos/'));
     const selo = r.json<SeloPublico>();
     const imagem = selo.imagens.pequeno.url.replace('.png', '@2x.png');
-    expect(htmlDoSelo(selo, 'pequeno')).toBe(
+    expect(htmlDoSelo(selo, 'pequeno', 'pt')).toBe(
       `<a href="${pagina}"><img src="${imagem}" alt="A &amp; &quot;B&quot; &lt;c&gt; é um Projeto da comunidade Claude Builders Brasil" width="${selo.imagens.pequeno.largura}"></a>`,
     );
+  });
+
+  it('tem a versão em inglês, autêntica e do mesmo tamanho', async () => {
+    const { app, servidor } = await preparar();
+    const emitidos = [app.selos.emitir(projeto, autor), app.selos.emitir(expert, autor)];
+    for (const { pagina, nome } of emitidos) {
+      const r = await semLogin(servidor, pagina.replace('/selo/', '/api/publico/selos/'));
+      const selo = r.json<SeloPublico>();
+      for (const { url, largura } of Object.values(selo.imagens)) {
+        const pt = (await semLogin(servidor, url)).rawPayload;
+        const endereco = imagemNoIdioma(url, 'en');
+        const en = (await semLogin(servidor, endereco)).rawPayload;
+        expect(en.equals(pt)).toBe(false);
+        expect(PNG.sync.read(en).width).toBe(largura);
+        const densa = await semLogin(servidor, endereco.replace('.png', '@2x.png'));
+        expect(PNG.sync.read(densa.rawPayload).width).toBe(largura * 2);
+        for (const imagem of [en, densa.rawPayload]) {
+          expect(app.selos.verificar(imagem).selo?.nome).toBe(nome);
+        }
+      }
+      const html = htmlDoSelo(selo, 'grande', 'en');
+      expect(html).toContain(`<a href="${pagina}">`);
+      expect(html).toContain('/grande-en@2x.png"');
+      expect(html).toContain(`${nome} is a Claude Builders Brasil community `);
+    }
+  });
+
+  it('a imagem em inglês deixa de ser autêntica quando o selo muda', async () => {
+    const { app } = await preparar();
+    const { id, pagina } = app.selos.emitir(projeto, autor);
+    const opcoes = { tamanho: 'pequeno', escala: 2, idioma: 'en' } as const;
+    const imagem = app.selos.imagemPublica(pagina.split('/').pop()!, opcoes)!;
+    expect(app.selos.verificar(imagem).selo?.id).toBe(id);
+    app.selos.editar(id, { ...projeto, nome: 'Outro nome' }, autor);
+    expect(app.selos.verificar(imagem).selo).toBeNull();
+  });
+
+  it('o endereço compartilhado sai no idioma dele', async () => {
+    const { app, servidor } = await preparar();
+    const { pagina, nome } = app.selos.emitir(projeto, autor);
+    const abrir = async (url: string) => (await servidor.inject({ url })).body;
+    const caminho = new URL(pagina).pathname;
+    const pt = await abrir(caminho);
+    expect(pt).toContain('Este selo é oficial!');
+    expect(pt).toContain('<html lang="pt-BR">');
+    const en = await abrir(`${caminho}?lang=en`);
+    expect(en).toContain('<html lang="en">');
+    expect(en).toContain('This badge is official!');
+    expect(en).toContain(`${nome} is a Claude Builders Brasil community project.`);
+    expect(en).toContain('/grande-en.png?v=');
+    expect(await abrir('/selos?lang=en')).toContain('Official badges');
+    // The rest of the site is only in Portuguese.
+    expect(await abrir('/blog?lang=en')).toContain('<html lang="pt-BR">');
   });
 
   it('editar mantém o endereço e muda a imagem; excluir tira os dois do ar', async () => {
@@ -596,7 +650,13 @@ describe('página pública do selo', () => {
   it('recusa nomes de arquivo que não existem', async () => {
     const { app, servidor } = await preparar();
     const url = app.selos.emitir(projeto, autor).pagina.replace('/selo/', '/api/publico/selos/');
-    for (const arquivo of ['medio.png', 'pequeno@3x.png', 'pequeno', 'pequeno.svg']) {
+    for (const arquivo of [
+      'medio.png',
+      'pequeno@3x.png',
+      'pequeno-fr.png',
+      'pequeno',
+      'pequeno.svg',
+    ]) {
       expect((await semLogin(servidor, `${url}/${arquivo}`)).statusCode).toBe(404);
     }
   });

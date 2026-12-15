@@ -3,11 +3,28 @@ import { z } from 'zod';
 export const TIPOS_SELO = { projeto: 'Projeto', expert: 'Expert' } as const;
 export type TipoSelo = keyof typeof TIPOS_SELO;
 
+/** READMEs are read anywhere, so the seals and their pages are also in English. */
+export const IDIOMAS_SELO = { pt: 'Português', en: 'English' } as const;
+export type IdiomaSelo = keyof typeof IDIOMAS_SELO;
+
 /** What comes after the name, on the seal and on its page. */
-export const FRASES_SELO: Record<TipoSelo, string> = {
-  projeto: 'é um Projeto da comunidade',
-  expert: 'é um expert da comunidade',
+export const FRASES_SELO: Record<IdiomaSelo, Record<TipoSelo, string>> = {
+  pt: { projeto: 'é um Projeto da comunidade', expert: 'é um expert da comunidade' },
+  en: { projeto: 'is a community project', expert: 'is a community expert' },
 };
+
+/** The same, with the name of the community, for where the drawing does not show it. */
+export const fraseCompletaDoSelo = (
+  { tipo, nome }: Pick<DadosSelo, 'tipo' | 'nome'>,
+  idioma: IdiomaSelo,
+) =>
+  idioma === 'pt'
+    ? `${nome} ${FRASES_SELO.pt[tipo]} Claude Builders Brasil`
+    : `${nome} is a Claude Builders Brasil community ${tipo === 'expert' ? 'expert' : 'project'}`;
+
+/** "pequeno.png" is the seal in Portuguese, and "pequeno-en.png" is the same one in English. */
+export const imagemNoIdioma = (url: string, idioma: IdiomaSelo) =>
+  idioma === 'pt' ? url : url.replace(/\.png$/, `-${idioma}.png`);
 
 export const TAMANHOS_SELO = { pequeno: 'Pequeno', grande: 'Grande' } as const;
 export type TamanhoSelo = keyof typeof TAMANHOS_SELO;
@@ -211,7 +228,7 @@ export interface Selo extends DadosSelo {
   arteAtual: boolean;
 }
 
-/** What anyone can see of a seal, to use it in a README. */
+/** What anyone can see of a seal, to use it in a README. The images are the Portuguese ones. */
 export interface SeloPublico extends DadosSelo {
   atualizadoEm: string;
   pagina: string;
@@ -223,7 +240,7 @@ export interface SeloPublico extends DadosSelo {
 export interface SeloListado extends DadosSelo {
   atualizadoEm: string;
   pagina: string;
-  /** The small image. */
+  /** The small image, in Portuguese. */
   imagem: string;
 }
 
@@ -233,8 +250,23 @@ export interface PaginaSelos {
   porPagina: number;
 }
 
-export const DESCRICAO_DOS_SELOS =
-  'Veja os selos oficiais da Claude Builders Brasil e confira se um selo é verdadeiro.';
+/** What shows when someone shares the pages of the seals. */
+export const PREVIA_DOS_SELOS: Record<
+  IdiomaSelo,
+  { oficial: string; lista: string; descricao: string }
+> = {
+  pt: {
+    oficial: 'Este selo é oficial!',
+    lista: 'Selos oficiais',
+    descricao:
+      'Veja os selos oficiais da Claude Builders Brasil e confira se um selo é verdadeiro.',
+  },
+  en: {
+    oficial: 'This badge is official!',
+    lista: 'Official badges',
+    descricao: 'See the official badges of Claude Builders Brasil and check if a badge is real.',
+  },
+};
 
 /** Query string of the public list. A page that is not a number is the first one. */
 export const filtroSelosSchema = z.object({
@@ -252,13 +284,14 @@ const escaparHtml = (texto: string) =>
 
 /**
  * The seal as a link to its page. GitHub keeps these tags and attributes in a README. The image is
- * the one for dense screens, in the size of the normal one.
+ * the one for dense screens, in the size of the normal one. The page has no language in the address:
+ * it follows the browser of who opens it.
  */
-export function htmlDoSelo({ tipo, nome, pagina, imagens }: SeloPublico, tamanho: TamanhoSelo) {
-  const { url, largura } = imagens[tamanho];
-  const alt = escaparHtml(`${nome} ${FRASES_SELO[tipo]} Claude Builders Brasil`);
-  const imagem = url.replace(/\.png$/, '@2x.png');
-  return `<a href="${pagina}"><img src="${imagem}" alt="${alt}" width="${largura}"></a>`;
+export function htmlDoSelo(selo: SeloPublico, tamanho: TamanhoSelo, idioma: IdiomaSelo) {
+  const { url, largura } = selo.imagens[tamanho];
+  const alt = escaparHtml(fraseCompletaDoSelo(selo, idioma));
+  const imagem = imagemNoIdioma(url, idioma).replace(/\.png$/, '@2x.png');
+  return `<a href="${selo.pagina}"><img src="${imagem}" alt="${alt}" width="${largura}"></a>`;
 }
 
 /** Null: the image is not one of the seals issued by the dashboard. */

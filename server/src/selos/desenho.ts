@@ -2,6 +2,7 @@ import {
   FRASES_SELO,
   LADO_RETRATO_SELO,
   type DadosSelo,
+  type IdiomaSelo,
   type TamanhoSelo,
   type TipoSelo,
   linksDoSelo,
@@ -12,7 +13,10 @@ import { Grade } from './grade';
 import { escrever, letraMicro, letraMini } from './letras';
 
 const SITE = 'claudebuildersbrasil.com';
-const AVISO = 'Sem vínculo oficial com a Anthropic';
+const AVISOS: Record<IdiomaSelo, string> = {
+  pt: 'Sem vínculo oficial com a Anthropic',
+  en: 'Not affiliated with Anthropic',
+};
 const LETRA = 8;
 /** Extra height of the small seal when it has links. */
 const LINHA_DOS_LINKS = 14;
@@ -61,7 +65,6 @@ const ICONES = {
 };
 
 interface Tema {
-  frase: string;
   ceu: string;
   /** Color that the sky reaches near the ground, in each size. */
   horizonte: Record<TamanhoSelo, string>;
@@ -79,7 +82,6 @@ interface Tema {
 
 const TEMAS: Record<TipoSelo, Tema> = {
   projeto: {
-    frase: FRASES_SELO.projeto,
     ceu: CORES.ceu,
     horizonte: { pequeno: CORES.morroEscuro, grande: CORES.ceuClaro },
     morro: CORES.morro,
@@ -95,7 +97,6 @@ const TEMAS: Record<TipoSelo, Tema> = {
     },
   },
   expert: {
-    frase: FRASES_SELO.expert,
     ceu: CORES.azulEscuro,
     horizonte: { pequeno: CORES.azul, grande: CORES.azul },
     morro: CORES.azulEscuro,
@@ -178,14 +179,22 @@ function chao(g: Grade, y: number, tema: Tema) {
   for (let i = 5; i < g.largura; i += 11) g.retangulo(i, y - 2, 1 + (i % 2), 2, tema.borda);
 }
 
-/** The site at the left and the notice at the right, the same in both sizes. */
-function rodape(g: Grade, x: number, y: number) {
-  letraMini.escrever(g, x, y, SITE, CORES.laranjaClaro);
-  const inicio = g.largura - 10 - letraMicro.medir(AVISO);
-  letraMicro.escrever(g, inicio, y + 1, AVISO, CORES.metalEscuro);
+/** What is written in a seal. */
+interface Textos {
+  nome: string;
+  frase: string;
+  links: LinkSelo[];
+  aviso: string;
 }
 
-function desenharPequeno(nome: string, tema: Tema, links: LinkSelo[], arte: Arte) {
+/** The site at the left and the notice at the right, the same in both sizes. */
+function rodape(g: Grade, x: number, y: number, aviso: string) {
+  letraMini.escrever(g, x, y, SITE, CORES.laranjaClaro);
+  const inicio = g.largura - 10 - letraMicro.medir(aviso);
+  letraMicro.escrever(g, inicio, y + 1, aviso, CORES.metalEscuro);
+}
+
+function desenharPequeno({ nome, frase, links, aviso }: Textos, tema: Tema, arte: Arte) {
   const extra = links.length ? LINHA_DOS_LINKS : 0;
   // With links, the seal grows below the close-up, which stays square over the ground.
   const retrato = new Grade(LADO_RETRATO_SELO, LADO_RETRATO_SELO);
@@ -203,9 +212,9 @@ function desenharPequeno(nome: string, tema: Tema, links: LinkSelo[], arte: Arte
   chao(g, base, tema);
   g.colar(retrato, 4, 4);
   escrever(g, x, 10, nome, CORES.sol);
-  letraMini.escrever(g, x, 24, tema.frase, CORES.creme);
+  letraMini.escrever(g, x, 24, frase, CORES.creme);
   escreverLinks(g, x, 35, links);
-  rodape(g, extra ? 12 : x, base + 5);
+  rodape(g, extra ? 12 : x, base + 5, aviso);
   moldura(g, tema.moldura);
   // Between the portrait and the texts, in the color of the frame. It stops at the ground.
   g.retangulo(divisa, 3, 4, extra ? base - 3 : 50, CORES.contorno);
@@ -224,7 +233,11 @@ function quebrar(nome: string) {
   return [[nome], ...opcoes].sort((a, b) => maior(a) - maior(b))[0]!;
 }
 
-function desenharGrande(nome: string, tema: Tema, links: LinkSelo[], { capivara, grandeX }: Arte) {
+function desenharGrande(
+  { nome, frase, links, aviso }: Textos,
+  tema: Tema,
+  { capivara, grandeX }: Arte,
+) {
   const linhas = quebrar(nome);
   const textos = Math.max(...linhas.map((l) => l.length * LETRA * 2), larguraDosLinks(links));
   const largura = Math.max(256, textos) + 144;
@@ -256,9 +269,9 @@ function desenharGrande(nome: string, tema: Tema, links: LinkSelo[], { capivara,
     escrever(g, x, y, linha, CORES.sol, 2);
     y += 22;
   }
-  escrever(g, x, y + 4, tema.frase, CORES.creme);
+  escrever(g, x, y + 4, frase, CORES.creme);
   escreverLinks(g, x, y + 22, links);
-  rodape(g, 12, base + 8);
+  rodape(g, 12, base + 8, aviso);
   moldura(g, tema.moldura);
   return g;
 }
@@ -268,7 +281,18 @@ function desenharGrande(nome: string, tema: Tema, links: LinkSelo[], { capivara,
  * are what tells an authentic seal from a fake one, so a change here leaves the images already
  * issued apart from the ones drawn again. The tests keep the signature of a seal of each type to catch that.
  */
-export function desenharSelo(dados: DadosSelo, tamanho: TamanhoSelo, arte: Arte): Grade {
+export function desenharSelo(
+  dados: DadosSelo,
+  tamanho: TamanhoSelo,
+  arte: Arte,
+  idioma: IdiomaSelo = 'pt',
+): Grade {
   const desenhar = tamanho === 'pequeno' ? desenharPequeno : desenharGrande;
-  return desenhar(dados.nome, TEMAS[dados.tipo], linksDoSelo(dados), arte);
+  const textos = {
+    nome: dados.nome,
+    frase: FRASES_SELO[idioma][dados.tipo],
+    links: linksDoSelo(dados),
+    aviso: AVISOS[idioma],
+  };
+  return desenhar(textos, TEMAS[dados.tipo], arte);
 }

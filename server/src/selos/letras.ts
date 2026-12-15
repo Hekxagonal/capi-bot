@@ -124,12 +124,14 @@ const MINI: Record<string, string[]> = {
   '}': [V, '#..', '.#.', '.#.', '..#', '.#.', '.#.', '#..'],
 };
 
-/** Narrow capitals of 5 px, with only the letters of the notice. Two rows of accent. */
+/** Narrow capitals of 5 px, with only the letters of the notices. Two rows of accent. */
 const MICRO: Record<string, string[]> = {
   A: [V, V, '.#.', '#.#', '###', '#.#', '#.#'],
+  N: [V, V, '#..#', '##.#', '#.##', '#..#', '#..#'],
   S: [V, V, '.##', '#..', '.#.', '..#', '##.'],
   a: [V, V, V, '.##', '#.#', '#.#', '.##'],
   c: [V, V, V, '.##', '#..', '#..', '.##'],
+  d: [V, V, '..#', '.##', '#.#', '#.#', '.##'],
   e: [V, V, V, '.#.', '###', '#..', '.##'],
   f: [V, V, '.#', '#.', '##', '#.', '#.'],
   h: [V, V, '#..', '##.', '#.#', '#.#', '#.#'],
@@ -144,6 +146,7 @@ const MICRO: Record<string, string[]> = {
   t: [V, V, '#.', '##', '#.', '#.', '.#'],
   u: [V, V, V, '#.#', '#.#', '#.#', '.##'],
   v: [V, V, V, '#.#', '#.#', '#.#', '.#.'],
+  w: [V, V, V, '#.#.#', '#.#.#', '#.#.#', '.#.#.'],
   ' ': ['..'],
 };
 
