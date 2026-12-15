@@ -191,7 +191,10 @@ export interface LinkSelo {
   url: string | null;
 }
 
-/** People show up as @name, whatever the site is: the icon tells which one. */
+/**
+ * People show up as @name, and the icon tells the site. Not in Discord: user names there can start
+ * with a dot, and "@.ana" looks like a mistake.
+ */
 export function linksDoSelo({ tipo, github, discord, linkedin }: DadosSelo): LinkSelo[] {
   const links: LinkSelo[] = [];
   if (github) {
@@ -201,13 +204,8 @@ export function linksDoSelo({ tipo, github, discord, linkedin }: DadosSelo): Lin
     links.push({ rede: 'github', nome: 'GitHub', texto, url: `https://${endereco}` });
   }
   if (discord) {
-    const convite = discord.includes('/');
-    links.push({
-      rede: 'discord',
-      nome: 'Discord',
-      texto: convite ? discord : `@${discord}`,
-      url: convite ? `https://${discord}` : null,
-    });
+    const url = discord.includes('/') ? `https://${discord}` : null;
+    links.push({ rede: 'discord', nome: 'Discord', texto: discord, url });
   }
   if (linkedin) {
     const url = `https://www.linkedin.com/in/${linkedin}`;

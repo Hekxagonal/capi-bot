@@ -67,9 +67,6 @@ const TAMANHOS = Object.entries(TAMANHOS_SELO) as [TamanhoSelo, string][];
 const TIPOS = Object.entries(TIPOS_SELO) as [TipoSelo, string][];
 const CORES_DO_TIPO: Record<TipoSelo, string> = { projeto: 'green', expert: 'blue' };
 
-const discordComArroba = (discord: string) =>
-  discord && !discord.includes('/') ? `@${discord}` : discord;
-
 /** "Automação Já" becomes "selo-projeto-automacao-ja-pequeno.png". */
 const nomeDoArquivo = ({ tipo, nome, id }: Selo, tamanho: TamanhoSelo, escala: number) => {
   const parte = semAcento(nome)
@@ -300,9 +297,9 @@ const CARGO = 'Expert da comunidade';
 /** Why the person did not get the role, and what to do about it. */
 const SEM_CARGO: Record<Exclude<CargoDoSelo, 'dado'>, (discord: string) => string> = {
   fora: (discord) =>
-    `@${discord} não está no servidor do Discord. Confira o nome de usuário ou, quando a pessoa entrar, edite o selo e salve de novo.`,
+    `${discord} não está no servidor do Discord. Confira o nome de usuário ou, quando a pessoa entrar, edite o selo e salve de novo.`,
   pendente: (discord) =>
-    `@${discord} ainda não aceitou as regras do servidor. Depois que aceitar, edite o selo e salve de novo.`,
+    `${discord} ainda não aceitou as regras do servidor. Depois que aceitar, edite o selo e salve de novo.`,
   sem_usuario: () =>
     'O selo não tem o nome de usuário do Discord. Edite o selo, preencha esse campo e salve.',
   falha: () =>
@@ -321,9 +318,7 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
   const [form] = Form.useForm<Campos>();
   const { message, modal } = App.useApp();
   const salvar = useSalvarSelo(selo?.id ?? null);
-  const [campos, setCampos] = useState<Campos>(
-    selo ? { ...selo, discord: discordComArroba(selo.discord) } : { tipo: prontos[0] ?? 'projeto' },
-  );
+  const [campos, setCampos] = useState<Campos>(selo ?? { tipo: prontos[0] ?? 'projeto' });
   // Typing does not ask the server for new images at every letter.
   const previa = JSON.parse(useAtrasado(JSON.stringify(paraPrevia(campos)), 400)) as DadosSelo;
 
@@ -347,7 +342,7 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
         onFinish={(valores) =>
           salvar.mutate(seloSchema.parse({ ...valores, tipo: campos.tipo }), {
             onSuccess: ({ cargo, discord }) => {
-              if (cargo === 'dado') void message.success(`@${discord} tem o cargo ${CARGO}.`);
+              if (cargo === 'dado') void message.success(`${discord} tem o cargo ${CARGO}.`);
               else if (cargo) {
                 modal.warning({
                   title: 'O selo foi salvo, mas o cargo não foi dado',
@@ -411,7 +406,7 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
                 rules={[regra(discordSeloSchema, { opcional: true })]}
                 style={{ flex: '1 1 260px' }}
               >
-                <Input maxLength={200} placeholder="@usuario" />
+                <Input maxLength={200} placeholder="usuario" />
               </Form.Item>
               <Form.Item
                 name="linkedin"
@@ -618,7 +613,7 @@ export default function Selos() {
                   {linksDoSelo(selo).map(({ rede, nome, texto }) => (
                     <div key={rede} style={{ fontSize: token.fontSizeSM }}>
                       <Typography.Text type="secondary">
-                        {texto.startsWith('@') ? `${nome}: ${texto}` : texto}
+                        {texto.includes('/') ? texto : `${nome}: ${texto}`}
                       </Typography.Text>
                     </div>
                   ))}

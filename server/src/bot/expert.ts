@@ -74,7 +74,7 @@ export function criarCargoDeExpert(deps: Dependencias) {
         } catch (err) {
           logger.error({ err }, 'Falha ao tirar o cargo de expert');
           const motivo = err instanceof ErroDeUso ? err.message : 'o Discord não respondeu.';
-          avisar(`⚠️ Não tirei o cargo de expert de @${anterior}: ${motivo} Tire à mão.`);
+          avisar(`⚠️ Não tirei o cargo de expert de ${anterior}: ${motivo} Tire à mão.`);
         }
       }
       if (depois?.tipo !== 'expert') return null;
@@ -83,7 +83,7 @@ export function criarCargoDeExpert(deps: Dependencias) {
         return await dar(atual, autor);
       } catch (err) {
         logger.error({ err }, 'Falha ao dar o cargo de expert');
-        avisar(`⚠️ Não dei o cargo de expert a @${atual}: o Discord não respondeu.`);
+        avisar(`⚠️ Não dei o cargo de expert a ${atual}: o Discord não respondeu.`);
         return 'falha' satisfies CargoDoSelo;
       }
     },

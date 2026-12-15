@@ -203,7 +203,7 @@ Ao registrar ou editar um selo de expert no painel, o bot dá o cargo **Expert d
 
 ## Selos
 
-A página **Selos** do painel gera os selos da comunidade em PNG, em dois tipos: **Projeto** e **Expert**. O cenário de cada tipo é fixo, e só os textos mudam: nome, GitHub e, no selo de expert, Discord e LinkedIn. O link é obrigatório, para um selo não servir a outro projeto ou pessoa de mesmo nome: GitHub no selo de projeto; pelo menos um dos três no de expert, que aparecem como `@usuario`.
+A página **Selos** do painel gera os selos da comunidade em PNG, em dois tipos: **Projeto** e **Expert**. O cenário de cada tipo é fixo, e só os textos mudam: nome, GitHub e, no selo de expert, Discord e LinkedIn. O link é obrigatório, para um selo não servir a outro projeto ou pessoa de mesmo nome: GitHub no selo de projeto; pelo menos um dos três no de expert, que aparecem como `@usuario`, e o do Discord sem o `@`.
 
 Na primeira vez, clique em **Capivara dos selos**, escolha um sprite para cada tipo e arraste o quadrado até o rosto, puxando os cantos para mudar o tamanho: esse recorte aparece no selo pequeno. No grande, a capivara aparece inteira. Sprites maiores que o selo são reduzidos para a grade dele, com um pixel da imagem para cada pixel do desenho.
 

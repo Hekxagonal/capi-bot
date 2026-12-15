@@ -20,9 +20,11 @@ import { montarAplicacao } from '../src/app';
 import type { Encontrado, MembrosDiscord } from '../src/bot/membros';
 import { lerAmbiente } from '../src/config';
 import { abrirBanco } from '../src/db';
+import { selos } from '../src/db/schema';
 import { LETRAS } from '../src/previa/fonte';
 import { ErroDeUso } from '../src/services/erro';
 import { desenharSelo } from '../src/selos/desenho';
+import { Grade } from '../src/selos/grade';
 import { abrirSprite } from '../src/selos/reduzir';
 import { envValido, IDS } from './ambiente';
 
@@ -84,7 +86,8 @@ const discord = {
 
 async function preparar(extra: object = {}, tipos: TipoSelo[] = ['projeto', 'expert']) {
   const env = lerAmbiente({ ...envValido, ...extra });
-  const app = montarAplicacao(env, abrirBanco(':memory:'), logger, {
+  const db = abrirBanco(':memory:');
+  const app = montarAplicacao(env, db, logger, {
     buscarCargos: async (id) => cargos[id] ?? null,
     avisar,
     agenda: {} as never,
@@ -112,7 +115,7 @@ async function preparar(extra: object = {}, tipos: TipoSelo[] = ['projeto', 'exp
     });
   const verificar = async (corpo: Buffer, quem = ORG) =>
     pedir('POST', '/api/selos/verificar', { quem, corpo, tipo: 'image/png' });
-  return { app, servidor, pedir, verificar, spriteId };
+  return { app, db, servidor, pedir, verificar, spriteId };
 }
 
 beforeEach(() => {
@@ -188,7 +191,7 @@ describe('textos do selo', () => {
     expect(ver(projeto)).toEqual([['github.com/ana/app', 'https://github.com/ana/app']]);
     expect(ver(expert)).toEqual([
       ['@ze', 'https://github.com/ze'],
-      ['@ze.silva', null],
+      ['ze.silva', null],
       ['@ze-silva', 'https://www.linkedin.com/in/ze-silva'],
     ]);
     expect(ver({ ...expert, github: '', discord: 'discord.gg/abc', linkedin: '' })).toEqual([
@@ -254,8 +257,8 @@ describe('desenho do selo', () => {
       [
         "44426ecbc8101492",
         "458687d7b9d4c25f",
-        "d9811204d650e544",
-        "c37718566b419f79",
+        "1839aeece373c9e5",
+        "8d1732f929e63629",
       ]
     `);
   });
@@ -344,6 +347,20 @@ describe('selos no painel', () => {
       400,
     );
     expect((await pedir('POST', '/api/selos/verificar', { corpo: { a: 1 } })).statusCode).toBe(400);
+  });
+
+  it('reconhece o selo salvo antes de o desenho mudar, na imagem antiga e na de hoje', async () => {
+    const { app, db, pedir, verificar } = await preparar();
+    const selo = app.selos.emitir(expert, autor);
+    const url = `/api/selos/${selo.id}/imagem?tamanho=pequeno`;
+    const deHoje = (await pedir('GET', url)).rawPayload;
+    // What was saved when the same seal came out with another drawing.
+    const antiga = app.selos.previa({ ...expert, discord: 'antigo' }, 'pequeno');
+    const assinatura = Grade.dePng(PNG.sync.read(antiga), 2)!.assinatura();
+    db.update(selos).set({ assinaturaPequeno: assinatura }).run();
+    for (const imagem of [antiga, deHoje]) {
+      expect((await verificar(imagem)).json()).toMatchObject({ selo: { id: selo.id } });
+    }
   });
 
   it('ao editar, o novo desenho vale e o antigo deixa de valer', async () => {

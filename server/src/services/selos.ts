@@ -176,17 +176,22 @@ export function criarSelos({
   };
   /** Public images already drawn. The oldest one leaves when there are too many. */
   const prontas = new Map<string, Buffer>();
-  /** The database has the signatures in Portuguese. These ones come from the drawing. */
-  const assinaturasEmIngles = new Map<string, string[]>();
-  const emIngles = (selo: Linha) => {
+  /**
+   * The database has the signatures in Portuguese from when the seal was saved. These ones are of
+   * the images served today: in both languages, and after any change in how a seal is drawn.
+   */
+  const assinaturasDeHoje = new Map<string, string[]>();
+  const comoHoje = (selo: Linha) => {
     const chave = `${selo.codigo},${selo.atualizadoEm.getTime()}`;
-    let assinaturas = assinaturasEmIngles.get(chave);
+    let assinaturas = assinaturasDeHoje.get(chave);
     if (!assinaturas) {
       const arte = arteDoSelo(selo.arteId);
-      assinaturas = (['pequeno', 'grande'] as const).map((tamanho) =>
-        desenharSelo(selo, tamanho, arte, 'en').assinatura(),
+      assinaturas = (['pequeno', 'grande'] as const).flatMap((tamanho) =>
+        (['pt', 'en'] as const).map((idioma) =>
+          desenharSelo(selo, tamanho, arte, idioma).assinatura(),
+        ),
       );
-      assinaturasEmIngles.set(chave, assinaturas);
+      assinaturasDeHoje.set(chave, assinaturas);
     }
     return assinaturas;
   };
@@ -449,7 +454,7 @@ export function criarSelos({
           .select(colunas)
           .from(selos)
           .all()
-          .find((selo) => emIngles(selo).some((dela) => assinaturas.includes(dela)));
+          .find((selo) => comoHoje(selo).some((dela) => assinaturas.includes(dela)));
       return { selo: linha ? paraSelo(linha) : null };
     },
   };

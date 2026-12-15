@@ -149,7 +149,7 @@ function Oficial({ selo }: { selo: SeloPublico }) {
                 cor={CORES_DAS_REDES[rede]}
                 nome={site}
                 descricao={`${t.copiar} ${texto}`}
-                texto={texto.slice(1)}
+                texto={texto}
               />
             ),
           )}
