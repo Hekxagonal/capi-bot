@@ -44,6 +44,46 @@ const ICONES = {
     '.####..####.',
     '...##..##...',
   ],
+  link: [
+    '......#####.',
+    '.....##...##',
+    '.....#..#..#',
+    '....##.##..#',
+    '...##.##..##',
+    '..##.##.###.',
+    '.###.##.##..',
+    '##..##.##...',
+    '#..##.##....',
+    '#..#..#.....',
+    '##...##.....',
+    '.#####......',
+  ],
+  capi: [
+    '.##......##.',
+    '.##......##.',
+    '############',
+    '############',
+    '##.######.##',
+    '############',
+    '####....####',
+    '###.####.###',
+    '###......###',
+    '.##########.',
+    '..########..',
+  ],
+  barro: [
+    '...######...',
+    '..########..',
+    '....####....',
+    '...######...',
+    '.##########.',
+    '############',
+    '############',
+    '############',
+    '.##########.',
+    '..########..',
+    '...######...',
+  ],
 };
 
 interface Atalho {
@@ -55,28 +95,47 @@ interface Atalho {
   icone: keyof typeof ICONES;
 }
 
-/** The buttons of the page, in order. One without an address is left out. */
-const ATALHOS: Atalho[] = [
+/** The buttons of the page, in order, one group for each column. */
+const GRUPOS: { titulo: string; icone: keyof typeof ICONES; atalhos: Atalho[] }[] = [
   {
-    nome: 'Discord',
-    descricao: 'Entre na comunidade',
-    url: 'https://discord.gg/e9jUpwSrx4',
-    cor: '#5865f2',
-    icone: 'discord',
+    titulo: 'Links',
+    icone: 'link',
+    atalhos: [
+      {
+        nome: 'Discord',
+        descricao: 'Entre na comunidade',
+        url: 'https://discord.gg/e9jUpwSrx4',
+        cor: '#5865f2',
+        icone: 'discord',
+      },
+      {
+        nome: 'Blog',
+        descricao: 'Posts da comunidade',
+        url: '/blog',
+        cor: '#a94f37',
+        icone: 'blog',
+      },
+    ],
   },
   {
-    nome: 'Blog',
-    descricao: 'Posts da comunidade',
-    url: '/blog',
-    cor: '#a94f37',
-    icone: 'blog',
-  },
-  {
-    nome: 'Código da Capi',
-    descricao: 'O código-fonte do bot',
-    url: 'https://github.com/Hekxagonal/capi-bot',
-    cor: '#181717',
+    titulo: 'Projetos da Comunidade',
     icone: 'github',
+    atalhos: [
+      {
+        nome: 'Capi',
+        descricao: 'O bot da comunidade',
+        url: 'https://github.com/Hekxagonal/capi-bot',
+        cor: '#8a5230',
+        icone: 'capi',
+      },
+      {
+        nome: 'Barro',
+        descricao: 'MCP para agentes modelarem em 3D',
+        url: 'https://github.com/Hekxagonal/barro',
+        cor: '#c2683f',
+        icone: 'barro',
+      },
+    ],
   },
 ];
 
@@ -118,23 +177,31 @@ export function Links() {
             alt="Capivara de boné laranja pulando com uma lata de energético"
           />
         </div>
-        <nav className="links-atalhos" aria-label="Links" data-calma>
-          {ATALHOS.filter((a) => a.url).map((a) => (
-            <a
-              key={a.nome}
-              className="links-atalho pixel-caixa"
-              href={a.url}
-              // Only links to other sites open in a new tab.
-              {...(a.url.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })}
-            >
-              <Icone nome={a.icone} cor={a.cor} />
-              <span>
-                {a.nome}
-                <small>{a.descricao}</small>
-              </span>
-            </a>
+        <div className="links-grupos">
+          {GRUPOS.map((grupo) => (
+            <nav key={grupo.titulo} className="links-atalhos" aria-label={grupo.titulo} data-calma>
+              <h2 className="links-grupo">
+                <Icone nome={grupo.icone} cor="currentColor" />
+                {grupo.titulo}
+              </h2>
+              {grupo.atalhos.map((a) => (
+                <a
+                  key={a.nome}
+                  className="links-atalho pixel-caixa"
+                  href={a.url}
+                  // Only links to other sites open in a new tab.
+                  {...(a.url.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })}
+                >
+                  <Icone nome={a.icone} cor={a.cor} />
+                  <span>
+                    {a.nome}
+                    <small>{a.descricao}</small>
+                  </span>
+                </a>
+              ))}
+            </nav>
           ))}
-        </nav>
+        </div>
       </main>
     </Fundo>
   );
