@@ -8,13 +8,13 @@ Bot do Discord e painel web da **Claude Builders Brasil**, comunidade independen
 - Tem um painel para a Organização acompanhar o uso e mudar limites, textos e eventos.
 - Monta os canais e cargos do servidor com um script.
 
+<a href="https://claudebuildersbrasil.com/selo/63879c31c785"><img src="https://claudebuildersbrasil.com/api/publico/selos/63879c31c785/pequeno@2x.png" alt="Barro é um Projeto da comunidade Claude Builders Brasil" width="656"></a>
+
 ## O que você precisa
 
 - Node.js 22.13 ou mais novo (ou Docker)
 - Um servidor do Discord em que você seja administrador
 - Uma chave da API da Anthropic
-
-<a href="https://claudebuildersbrasil.com/selo/63879c31c785"><img src="https://claudebuildersbrasil.com/api/publico/selos/63879c31c785/pequeno@2x.png" alt="Barro é um Projeto da comunidade Claude Builders Brasil" width="656"></a>
 
 ## 1. Criar o bot no Discord
 
