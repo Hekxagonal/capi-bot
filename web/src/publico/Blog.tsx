@@ -1,16 +1,12 @@
 import './blog.css';
 import type { PaginaPosts, Post, ResumoPost, TagComContagem } from '@cbb/shared';
 import { useEffect, useState } from 'react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { ler, useDados } from './dados';
 import { Fundo } from './Fundo';
+import { local, TextoDoArtigo } from './TextoDoArtigo';
 
 const TITULO = 'Blog · Claude Builders Brasil';
 const POR_PAGINA = 10;
-
-// Images are saved with the dashboard's address. Here they come from this same site.
-const local = (url: string) => url.replace(/^https?:\/\/[^/]+(?=\/api\/publico\/imagens\/)/, '');
 
 const dia = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
 
@@ -171,25 +167,7 @@ function Artigo({ slug }: { slug: string }) {
         <p className="blog-autor">Por {post.autor.nome}</p>
         <Tags tags={post.tags} />
         <div className="blog-texto">
-          <Markdown
-            remarkPlugins={[remarkGfm]}
-            skipHtml
-            components={{
-              a: ({ node: _, href, ...resto }) => (
-                <a
-                  href={href}
-                  // Only links to other sites open in a new tab.
-                  {...(/^https?:/.test(href ?? '') ? { target: '_blank', rel: 'noreferrer' } : {})}
-                  {...resto}
-                />
-              ),
-              img: ({ node: _, src, alt, ...resto }) => (
-                <img src={src && local(src)} alt={alt ?? ''} loading="lazy" {...resto} />
-              ),
-            }}
-          >
-            {post.conteudo}
-          </Markdown>
+          <TextoDoArtigo texto={post.conteudo} />
         </div>
       </div>
     </article>

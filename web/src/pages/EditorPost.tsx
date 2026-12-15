@@ -55,6 +55,7 @@ import { useSprites } from '../api/sprites';
 import { useAtrasado } from '../atrasado';
 import { dataHora } from '../datas';
 import { lerMarkdown } from '../markdown';
+import { TextoDoArtigo } from '../publico/TextoDoArtigo';
 import { regra } from '../regra';
 import { useTema } from '../tema';
 import { EscolhaDoSprite } from './EscolhaDoSprite';
@@ -153,7 +154,14 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
         commands={barra}
         preview={podeEditar ? 'live' : 'preview'}
         hideToolbar={!podeEditar}
-        previewOptions={{ skipHtml: true }}
+        // The preview of the library shows any HTML. This one is the same of the site.
+        components={{
+          preview: (texto) => (
+            <div className="wmde-markdown wmde-markdown-color">
+              <TextoDoArtigo texto={texto} />
+            </div>
+          ),
+        }}
         textareaProps={{
           'aria-label': 'Conteúdo do artigo',
           placeholder: 'Escreva em markdown. Cole ou arraste imagens aqui.',
@@ -174,7 +182,7 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
       <Typography.Text type="secondary">
         {enviando
           ? 'Enviando imagem…'
-          : `Imagens PNG, JPEG, GIF ou WebP até ${MAXIMO_IMAGEM_MB} MB. HTML no texto não é exibido.`}
+          : `Imagens PNG, JPEG, GIF ou WebP até ${MAXIMO_IMAGEM_MB} MB. Aceita HTML simples, como no GitHub.`}
       </Typography.Text>
     </Flex>
   );
