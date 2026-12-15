@@ -1,17 +1,20 @@
 import {
   ABAS_OCORRENCIAS,
   acaoOcorrenciaSchema,
+  ajustesArteSeloSchema,
   bloqueioSchema,
   configuracoesSchema,
   eventoSchema,
   filtroPostsPainelSchema,
   filtroSchema,
+  LADO_RECORTE_SELO,
   MAXIMO_SPRITE_MB,
   nomeSpriteSchema,
   postSchema,
   restaurarConteudoSchema,
   salvarConteudoSchema,
   testarFiltrosSchema,
+  tipoSeloSchema,
 } from '@cbb/shared';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -76,6 +79,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
     blog,
     sprites,
     previas,
+    selos,
   } = app;
   const autor: Autor = { ...acesso.usuario, origem: 'mcp' };
   const servidor = new McpServer(
@@ -444,6 +448,69 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
       altera: 'destrutiva',
     },
     (dados) => sprites.excluir(dados.id, autor),
+  );
+
+  const capivaraDoSelo = {
+    spriteId: id.describe('Sprite de listar_sprites. Os grandes são reduzidos sozinhos.'),
+    recorteX: ajustesArteSeloSchema.shape.recorteX.describe(
+      'Coluna onde começa o recorte do rosto, sempre quadrado, contada em pixels do desenho que ' +
+        ' ver_previa_capivara_selo mostra. Negativa deixa céu. Sem ela: no meio.',
+    ),
+    recorteY: ajustesArteSeloSchema.shape.recorteY.describe(
+      'Linha onde começa o recorte. Sem ela: -4, um pouco acima da cabeça.',
+    ),
+    recorteLado: ajustesArteSeloSchema.shape.recorteLado.describe(
+      `Lado do recorte, de ${LADO_RECORTE_SELO.minimo} a ${LADO_RECORTE_SELO.maximo}. Maior mostra mais da capivara; menor chega mais perto.`,
+    ),
+    grandeX: ajustesArteSeloSchema.shape.grandeX.describe(
+      'No selo grande, quantos pixels a capivara sai do centro da luz.',
+    ),
+  };
+
+  ferramenta(
+    'ver_capivaras_selos',
+    {
+      titulo: 'Ver as capivaras dos selos',
+      descricao:
+        'O sprite e o recorte em uso nos selos de projeto e de expert. Nulo: ninguém escolheu ' +
+        'ainda, e o tipo não pode ser registrado.',
+      entrada: {},
+    },
+    () => selos.artes(),
+  );
+
+  ferramenta(
+    'ver_previa_capivara_selo',
+    {
+      titulo: 'Ver a prévia da capivara de um selo',
+      descricao:
+        'Mostra um selo de exemplo com o sprite e o recorte, sem salvar. Com mostrar "desenho", ' +
+        'mostra o sprite no tamanho que ele tem no selo: meça nele o recorte.',
+      entrada: {
+        tipo: tipoSeloSchema,
+        mostrar: z.enum(['desenho', 'pequeno', 'grande']).default('pequeno'),
+        ...capivaraDoSelo,
+      },
+    },
+    ({ tipo, mostrar, spriteId, ...ajustes }) =>
+      new ImagemPng(
+        mostrar === 'desenho'
+          ? selos.desenho(spriteId)
+          : selos.previaDaArte(tipo, { spriteId, ajustes }, mostrar),
+      ),
+  );
+
+  ferramenta(
+    'definir_capivara_selo',
+    {
+      titulo: 'Definir a capivara de um selo',
+      descricao:
+        'Escolhe o sprite e o recorte dos próximos selos de um tipo. Os já registrados não mudam. ' +
+        'Confira antes com ver_previa_capivara_selo.',
+      entrada: { tipo: tipoSeloSchema, ...capivaraDoSelo },
+      altera: 'sim',
+    },
+    ({ tipo, spriteId, ...ajustes }) => selos.definirArte(tipo, { spriteId, ajustes }, autor),
   );
 
   ferramenta(

@@ -53,7 +53,12 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const presets = criarPresets(db, auditoria);
   const blog = criarBlog({ db, auditoria, urlBase: env.PUBLIC_URL });
   const sprites = criarSprites({ db, auditoria });
-  const selos = criarSelos({ db, auditoria, sprites });
+  const selos = criarSelos({
+    db,
+    auditoria,
+    sprites,
+    site: env.SITE_URL ?? env.PUBLIC_URL,
+  });
   const previas = criarPrevias(sprites);
   const uso = criarUso(db, auditoria, configuracoes.obter);
   const eventos = criarEventos({ db, agenda, auditoria, logger });

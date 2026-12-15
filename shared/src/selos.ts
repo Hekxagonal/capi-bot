@@ -3,6 +3,12 @@ import { z } from 'zod';
 export const TIPOS_SELO = { projeto: 'Projeto', expert: 'Expert' } as const;
 export type TipoSelo = keyof typeof TIPOS_SELO;
 
+/** What comes after the name, on the seal and on its page. */
+export const FRASES_SELO: Record<TipoSelo, string> = {
+  projeto: 'é um Projeto da comunidade',
+  expert: 'é um expert da comunidade',
+};
+
 export const TAMANHOS_SELO = { pequeno: 'Pequeno', grande: 'Grande' } as const;
 export type TamanhoSelo = keyof typeof TAMANHOS_SELO;
 
@@ -22,6 +28,12 @@ const limparGithub = (texto: string) =>
 const limparDiscord = (texto: string) =>
   semProtocolo(texto)
     .replace(/^discord\.com\/invite\//i, 'discord.gg/')
+    .replace(/^@/, '');
+
+/** "https://br.linkedin.com/in/ana/" and "@ana" become "ana". */
+const limparLinkedin = (texto: string) =>
+  semProtocolo(texto)
+    .replace(/^([a-z]{2}\.)?linkedin\.com\/in\//i, '')
     .replace(/^@/, '');
 
 /** Only what the pixel font can draw: Latin letters, numbers and common symbols. */
@@ -64,22 +76,43 @@ export const discordSeloSchema = z
       ),
   );
 
+export const linkedinSeloSchema = z
+  .string()
+  .trim()
+  .transform(limparLinkedin)
+  .pipe(
+    z
+      .string()
+      .max(40, 'O endereço do LinkedIn pode ter até 40 caracteres. Dá para encurtar no perfil.')
+      .regex(
+        /^([a-z\d-]{3,})?$/i,
+        'Use o endereço do perfil no LinkedIn (linkedin.com/in/usuario), sem acentos.',
+      ),
+  );
+
 export const tipoSeloSchema = z.enum(Object.keys(TIPOS_SELO) as [TipoSelo, ...TipoSelo[]]);
 
-/** Largest drawing that fits in a seal, without its transparent border. */
-export const MAXIMO_SPRITE_SELO = { largura: 112, altura: 122 } as const;
+/** Side of the close-up of the small seal, always square, in pixels of the seal. */
+export const LADO_RETRATO_SELO = 48;
+/** Sides that the square picked over the capybara can have, in pixels of its drawing. */
+export const LADO_RECORTE_SELO = { minimo: 40, padrao: 48, maximo: 136 } as const;
 
-const ajuste = z.number().int().min(-60).max(60).default(0);
-
-/** How many pixels the capybara leaves its usual place. The scenery of each type is fixed. */
+/** Where the capybara goes, in pixels of its drawing. The scenery of each type is fixed. */
 export const ajustesArteSeloSchema = z.object({
-  /** In the large seal, where it always stands on the ground. */
-  grandeX: ajuste,
-  /** In the close-up of the small seal. */
-  rostoX: ajuste,
-  rostoY: ajuste,
+  /** Top left corner of the close-up. Negative leaves some sky. Absent: centered at the top. */
+  recorteX: z.number().int().min(-56).max(112).optional(),
+  recorteY: z.number().int().min(-56).max(112).optional(),
+  /** A larger square shows more of the capybara, and a smaller one gets closer to it. */
+  recorteLado: z
+    .number()
+    .int()
+    .min(LADO_RECORTE_SELO.minimo)
+    .max(LADO_RECORTE_SELO.maximo)
+    .default(LADO_RECORTE_SELO.padrao),
+  /** How far it leaves the middle of the light, in the large seal. Negative goes to the left. */
+  grandeX: z.number().int().min(-60).max(60).default(0),
 });
-export type AjustesArteSelo = z.output<typeof ajustesArteSeloSchema>;
+export type AjustesArteSelo = Required<z.output<typeof ajustesArteSeloSchema>>;
 
 export const arteSeloSchema = z.object({
   spriteId: z.number().int().positive(),
@@ -99,18 +132,72 @@ export interface ArteSelo {
 /** Null: nobody picked the capybara yet, and the type cannot be issued. */
 export type ArtesSelo = Record<TipoSelo, ArteSelo | null>;
 
-/** The texts are all that changes from one seal to another. The art of each type is fixed. */
-export const seloSchema = z
+/**
+ * The texts are all that changes from one seal to another. The art of each type is fixed. The
+ * preview takes this one, while the links are still being typed.
+ */
+export const previaSeloSchema = z
   .object({
     tipo: tipoSeloSchema,
     nome: nomeSeloSchema,
     github: githubSeloSchema.default(''),
     discord: discordSeloSchema.default(''),
+    linkedin: linkedinSeloSchema.default(''),
   })
-  // Only the expert seal has room for Discord.
-  .transform((selo) => (selo.tipo === 'expert' ? selo : { ...selo, discord: '' }));
+  // A project has only GitHub. The other links are of people.
+  .transform((selo) => (selo.tipo === 'expert' ? selo : { ...selo, discord: '', linkedin: '' }));
 
-export type DadosSelo = z.output<typeof seloSchema>;
+export type DadosSelo = z.output<typeof previaSeloSchema>;
+
+export const FALTA_LINK_SELO: Record<TipoSelo, string> = {
+  projeto: 'Informe o GitHub do projeto.',
+  expert: 'Informe o GitHub, o Discord ou o LinkedIn da pessoa.',
+};
+
+export const GITHUB_DE_PESSOA = 'No selo de expert, use o perfil da pessoa, sem o repositório.';
+
+/** Without a link, anyone with the same name could use the seal. */
+export const seloSchema = previaSeloSchema.superRefine((selo, ctx) => {
+  const { tipo, github, discord, linkedin } = selo;
+  const recusar = (message: string) => ctx.addIssue({ code: 'custom', path: ['github'], message });
+  if (!github && !discord && !linkedin) recusar(FALTA_LINK_SELO[tipo]);
+  if (tipo === 'expert' && github.includes('/')) recusar(GITHUB_DE_PESSOA);
+});
+
+export type RedeSelo = 'github' | 'discord' | 'linkedin';
+export interface LinkSelo {
+  rede: RedeSelo;
+  nome: string;
+  /** As the seal shows it. */
+  texto: string;
+  /** Null for a Discord user name, which has no address. */
+  url: string | null;
+}
+
+/** People show up as @name, whatever the site is: the icon tells which one. */
+export function linksDoSelo({ tipo, github, discord, linkedin }: DadosSelo): LinkSelo[] {
+  const links: LinkSelo[] = [];
+  if (github) {
+    const endereco = `github.com/${github}`;
+    const pessoa = tipo === 'expert' && !github.includes('/');
+    const texto = pessoa ? `@${github}` : endereco;
+    links.push({ rede: 'github', nome: 'GitHub', texto, url: `https://${endereco}` });
+  }
+  if (discord) {
+    const convite = discord.includes('/');
+    links.push({
+      rede: 'discord',
+      nome: 'Discord',
+      texto: convite ? discord : `@${discord}`,
+      url: convite ? `https://${discord}` : null,
+    });
+  }
+  if (linkedin) {
+    const url = `https://www.linkedin.com/in/${linkedin}`;
+    links.push({ rede: 'linkedin', nome: 'LinkedIn', texto: `@${linkedin}`, url });
+  }
+  return links;
+}
 
 export interface Selo extends DadosSelo {
   id: number;
@@ -118,8 +205,60 @@ export interface Selo extends DadosSelo {
   atualizadoEm: string;
   /** Who issued it. */
   autorNome: string;
+  /** Address of its public page. */
+  pagina: string;
   /** False when the capybara of the type changed after this seal was issued. */
   arteAtual: boolean;
+}
+
+/** What anyone can see of a seal, to use it in a README. */
+export interface SeloPublico extends DadosSelo {
+  atualizadoEm: string;
+  pagina: string;
+  /** The addresses stay the same when the seal is edited, and the images change by themselves. */
+  imagens: Record<TamanhoSelo, { url: string; largura: number }>;
+}
+
+/** A seal in the public list. The rest is on its page. */
+export interface SeloListado extends DadosSelo {
+  atualizadoEm: string;
+  pagina: string;
+  /** The small image. */
+  imagem: string;
+}
+
+export interface PaginaSelos {
+  itens: SeloListado[];
+  total: number;
+  porPagina: number;
+}
+
+export const DESCRICAO_DOS_SELOS =
+  'Veja os selos oficiais da Claude Builders Brasil e confira se um selo é verdadeiro.';
+
+/** Query string of the public list. A page that is not a number is the first one. */
+export const filtroSelosSchema = z.object({
+  busca: z.string().trim().max(200).default(''),
+  pagina: z.coerce.number().int().min(1).max(100_000).catch(1),
+});
+export type FiltroSelos = z.output<typeof filtroSelosSchema>;
+
+/** Without accents and in lower case, to compare what people type. */
+export const semAcento = (texto: string) =>
+  texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+const escaparHtml = (texto: string) =>
+  texto.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/**
+ * The seal as a link to its page. GitHub keeps these tags and attributes in a README. The image is
+ * the one for dense screens, in the size of the normal one.
+ */
+export function htmlDoSelo({ tipo, nome, pagina, imagens }: SeloPublico, tamanho: TamanhoSelo) {
+  const { url, largura } = imagens[tamanho];
+  const alt = escaparHtml(`${nome} ${FRASES_SELO[tipo]} Claude Builders Brasil`);
+  const imagem = url.replace(/\.png$/, '@2x.png');
+  return `<a href="${pagina}"><img src="${imagem}" alt="${alt}" width="${largura}"></a>`;
 }
 
 /** Null: the image is not one of the seals issued by the dashboard. */

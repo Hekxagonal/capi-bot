@@ -1,10 +1,16 @@
 import {
   discordSeloSchema,
   ESCALAS_SELO,
-  MAXIMO_SPRITE_SELO,
+  FALTA_LINK_SELO,
+  GITHUB_DE_PESSOA,
+  LADO_RECORTE_SELO,
   githubSeloSchema,
+  linkedinSeloSchema,
+  linksDoSelo,
   nomeSeloSchema,
+  previaSeloSchema,
   seloSchema,
+  semAcento,
   TAMANHOS_SELO,
   TIPOS_SELO,
   type ArteSelo,
@@ -23,7 +29,6 @@ import {
   Flex,
   Form,
   Input,
-  InputNumber,
   Modal,
   Popconfirm,
   Segmented,
@@ -36,8 +41,9 @@ import {
   Upload,
 } from 'antd';
 import { useState } from 'react';
-import { LuBadgeCheck, LuDownload, LuPaintbrush, LuPlus } from 'react-icons/lu';
+import { LuBadgeCheck, LuDownload, LuExternalLink, LuPaintbrush, LuPlus } from 'react-icons/lu';
 import {
+  desenhoDoSelo,
   imagemDoSelo,
   useArtesDosSelos,
   useDefinirArte,
@@ -53,12 +59,11 @@ import { useAtrasado } from '../atrasado';
 import { dataHora } from '../datas';
 import { regra } from '../regra';
 import { EscolhaDoSprite } from './EscolhaDoSprite';
+import { Recorte, type Quadrado } from './Recorte';
 
 const TAMANHOS = Object.entries(TAMANHOS_SELO) as [TamanhoSelo, string][];
 const TIPOS = Object.entries(TIPOS_SELO) as [TipoSelo, string][];
 const CORES_DO_TIPO: Record<TipoSelo, string> = { projeto: 'green', expert: 'blue' };
-
-const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const discordComArroba = (discord: string) =>
   discord && !discord.includes('/') ? `@${discord}` : discord;
@@ -144,25 +149,27 @@ function PreviaDaArte({ tipo, dados, tamanho }: PropsPreviaDaArte) {
   return <Previa tamanho={tamanho} nome="exemplo" imagem={imagem} />;
 }
 
-const AJUSTES = [
-  ['grandeX', 'Selo grande: esquerda ou direita'],
-  ['rostoX', 'Selo pequeno: esquerda ou direita'],
-  ['rostoY', 'Selo pequeno: cima ou baixo'],
-] as const;
-
 /** Picks the capybara of one type. The scenery, the frame and the letters stay the same. */
 function Capivara({ tipo, arte, aoSalvar }: PropsCapivara) {
+  const { token } = theme.useToken();
   const salvar = useDefinirArte(tipo);
   const [spriteId, setSpriteId] = useState(arte?.spriteId ?? null);
-  const [ajustes, setAjustes] = useState(arte?.ajustes ?? { grandeX: 0, rostoX: 0, rostoY: 0 });
-  const previa = JSON.parse(useAtrasado(JSON.stringify(ajustes), 300)) as typeof ajustes;
+  const [recorte, setRecorte] = useState<Quadrado | null>(
+    arte?.ajustes.recorteLado
+      ? { x: arte.ajustes.recorteX, y: arte.ajustes.recorteY, lado: arte.ajustes.recorteLado }
+      : null,
+  );
+  // Only agents change this one. It stays as it is while the sprite is the same.
+  const grandeX = arte && arte.spriteId === spriteId ? arte.ajustes.grandeX : 0;
+  const ajustes = {
+    grandeX,
+    recorteLado: recorte?.lado ?? LADO_RECORTE_SELO.padrao,
+    ...(recorte && { recorteX: recorte.x, recorteY: recorte.y }),
+  };
+  const previa = JSON.parse(useAtrasado(JSON.stringify(ajustes), 150)) as typeof ajustes;
 
   return (
     <Flex vertical gap="middle">
-      <Typography.Text type="secondary">
-        O selo não amplia nem reduz o sprite: use um de até {MAXIMO_SPRITE_SELO.largura} ×{' '}
-        {MAXIMO_SPRITE_SELO.altura} px, sem pixels semitransparentes.
-      </Typography.Text>
       {arte && !arte.spriteId && (
         <Alert
           type="info"
@@ -171,32 +178,46 @@ function Capivara({ tipo, arte, aoSalvar }: PropsCapivara) {
           description="Os selos continuam com a cópia dele. Só escolha outro se quiser trocar."
         />
       )}
-      <EscolhaDoSprite atual={spriteId} aoEscolher={setSpriteId} />
-      {spriteId !== null && (
+      {spriteId === null ? (
+        <EscolhaDoSprite
+          atual={null}
+          aoEscolher={(id) => {
+            setSpriteId(id);
+            setRecorte(null);
+          }}
+        />
+      ) : (
         <>
-          <Flex gap="middle" wrap>
-            {AJUSTES.map(([campo, nome]) => (
-              <label key={campo}>
-                <Typography.Text style={{ display: 'block' }}>{nome}</Typography.Text>
-                <InputNumber
-                  min={-60}
-                  max={60}
-                  precision={0}
-                  value={ajustes[campo]}
-                  onChange={(valor) => setAjustes({ ...ajustes, [campo]: valor ?? 0 })}
-                  suffix="px"
+          <Flex gap="large" wrap align="flex-start">
+            <Flex vertical gap="small" style={{ flex: '1 1 240px', maxWidth: 340 }}>
+              <Typography.Text>
+                Arraste o quadrado até o rosto e puxe os cantos para mudar o tamanho
+              </Typography.Text>
+              <Recorte
+                key={spriteId}
+                src={desenhoDoSelo(spriteId)}
+                valor={recorte}
+                aoMudar={setRecorte}
+              />
+              <Button onClick={() => setSpriteId(null)} style={{ alignSelf: 'flex-start' }}>
+                Trocar sprite
+              </Button>
+            </Flex>
+            <Flex vertical gap="middle" style={{ flex: '2 1 320px', minWidth: 0 }}>
+              <Typography.Text strong>Prévia</Typography.Text>
+              {TAMANHOS.map(([tamanho]) => (
+                <PreviaDaArte
+                  key={tamanho}
+                  tipo={tipo}
+                  tamanho={tamanho}
+                  dados={{ spriteId, ajustes: previa }}
                 />
-              </label>
-            ))}
+              ))}
+              <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
+                O recorte aparece no selo pequeno. No grande, a capivara aparece inteira.
+              </Typography.Text>
+            </Flex>
           </Flex>
-          {TAMANHOS.map(([tamanho]) => (
-            <PreviaDaArte
-              key={tamanho}
-              tipo={tipo}
-              tamanho={tamanho}
-              dados={{ spriteId, ajustes: previa }}
-            />
-          ))}
           {arte && (
             <Alert
               type="info"
@@ -253,16 +274,23 @@ function Capivaras({ inicial, aoFechar }: { inicial: TipoSelo; aoFechar: () => v
   );
 }
 
-type Campos = { tipo: TipoSelo; nome?: string; github?: string; discord?: string };
+type Campos = {
+  tipo: TipoSelo;
+  nome?: string;
+  github?: string;
+  discord?: string;
+  linkedin?: string;
+};
 
 /** What can already be drawn: a field still being typed, or wrong, waits until it is valid. */
-function paraPrevia({ tipo, nome, github, discord }: Campos): DadosSelo {
+function paraPrevia({ tipo, nome, github, discord, linkedin }: Campos): DadosSelo {
   const exemplo = tipo === 'expert' ? 'Nome da pessoa' : 'Nome do projeto';
-  return seloSchema.parse({
+  return previaSeloSchema.parse({
     tipo,
     nome: nomeSeloSchema.safeParse(nome).data ?? exemplo,
     github: githubSeloSchema.safeParse(github).data ?? '',
     discord: discordSeloSchema.safeParse(discord).data ?? '',
+    linkedin: linkedinSeloSchema.safeParse(linkedin).data ?? '',
   });
 }
 
@@ -326,8 +354,22 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
         <Flex gap="middle" wrap>
           <Form.Item
             name="github"
-            label="GitHub (opcional)"
-            rules={[regra(githubSeloSchema, { opcional: true })]}
+            label={campos.tipo === 'expert' ? 'GitHub' : 'GitHub do projeto'}
+            dependencies={['discord', 'linkedin']}
+            rules={[
+              regra(githubSeloSchema, { opcional: true }),
+              ({ getFieldValue }) => ({
+                validator: async (_, github?: string) => {
+                  const expert = campos.tipo === 'expert';
+                  const outro = expert && (getFieldValue('discord') || getFieldValue('linkedin'));
+                  if (!github?.trim() && !outro) throw new Error(FALTA_LINK_SELO[campos.tipo]);
+                  if (expert && githubSeloSchema.safeParse(github).data?.includes('/')) {
+                    throw new Error(GITHUB_DE_PESSOA);
+                  }
+                },
+              }),
+            ]}
+            extra={campos.tipo === 'expert' && 'Preencha pelo menos um dos três.'}
             style={{ flex: '1 1 260px' }}
           >
             <Input
@@ -336,14 +378,24 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
             />
           </Form.Item>
           {campos.tipo === 'expert' && (
-            <Form.Item
-              name="discord"
-              label="Discord (opcional)"
-              rules={[regra(discordSeloSchema, { opcional: true })]}
-              style={{ flex: '1 1 260px' }}
-            >
-              <Input maxLength={200} placeholder="@usuario" />
-            </Form.Item>
+            <>
+              <Form.Item
+                name="discord"
+                label="Discord"
+                rules={[regra(discordSeloSchema, { opcional: true })]}
+                style={{ flex: '1 1 260px' }}
+              >
+                <Input maxLength={200} placeholder="@usuario" />
+              </Form.Item>
+              <Form.Item
+                name="linkedin"
+                label="LinkedIn"
+                rules={[regra(linkedinSeloSchema, { opcional: true })]}
+                style={{ flex: '1 1 260px' }}
+              >
+                <Input maxLength={200} placeholder="linkedin.com/in/usuario" />
+              </Form.Item>
+            </>
           )}
         </Flex>
       </Form>
@@ -357,6 +409,7 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
                 ? 'Se os textos mudarem, as imagens já baixadas deste selo deixam de ser autênticas.'
                 : 'Ao salvar, este selo passa a usar a capivara atual, e as imagens já baixadas dele deixam de ser autênticas.'
             }
+            description="Nos READMEs que usam o link público, a imagem se atualiza sozinha."
           />
         )}
         {TAMANHOS.map(([tamanho]) => (
@@ -448,8 +501,8 @@ export default function Selos() {
   const faltam = artes ? TIPOS.filter(([tipo]) => !artes[tipo]) : [];
   const [busca, setBusca] = useState('');
   const procurado = semAcento(busca.trim());
-  const visiveis = data?.filter(({ nome, github, discord }) =>
-    semAcento(`${nome} ${github} ${discord}`).includes(procurado),
+  const visiveis = data?.filter((selo) =>
+    semAcento([selo.nome, ...linksDoSelo(selo).map((l) => l.texto)].join(' ')).includes(procurado),
   );
 
   return (
@@ -457,7 +510,7 @@ export default function Selos() {
       <Flex vertical gap="middle">
         <Typography.Text type="secondary">
           Selos dos projetos e dos experts da comunidade. O desenho de cada tipo é fixo: só os
-          textos mudam. As imagens são geradas de novo a partir dos textos registrados aqui.
+          textos mudam. A página de cada um é pública e tem o código para colocar no README.
         </Typography.Text>
         {faltam.length > 0 && (
           <Alert
@@ -470,7 +523,7 @@ export default function Selos() {
             }
             description={
               podeEditar
-                ? 'Envie o sprite na página Sprites e escolha aqui. Sem ele, não dá para registrar selos.'
+                ? 'Use qualquer desenho da página Sprites. Sem ele, não dá para registrar selos.'
                 : 'A Organização precisa escolher antes de registrar selos.'
             }
             action={
@@ -485,7 +538,7 @@ export default function Selos() {
         <Flex justify="space-between" gap="small" wrap>
           <Input.Search
             allowClear
-            placeholder="Buscar por nome, GitHub ou Discord"
+            placeholder="Buscar por nome ou link"
             aria-label="Buscar selo"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
@@ -533,16 +586,16 @@ export default function Selos() {
             },
             {
               title: 'Nome',
-              render: (_, { nome, github, discord }) => (
+              render: (_, selo) => (
                 <>
-                  <Typography.Text strong>{nome}</Typography.Text>
-                  {[github && `github.com/${github}`, discordComArroba(discord)]
-                    .filter(Boolean)
-                    .map((link) => (
-                      <div key={link} style={{ fontSize: token.fontSizeSM }}>
-                        <Typography.Text type="secondary">{link}</Typography.Text>
-                      </div>
-                    ))}
+                  <Typography.Text strong>{selo.nome}</Typography.Text>
+                  {linksDoSelo(selo).map(({ rede, nome, texto }) => (
+                    <div key={rede} style={{ fontSize: token.fontSizeSM }}>
+                      <Typography.Text type="secondary">
+                        {texto.startsWith('@') ? `${nome}: ${texto}` : texto}
+                      </Typography.Text>
+                    </div>
+                  ))}
                 </>
               ),
             },
@@ -577,6 +630,15 @@ export default function Selos() {
               title: 'Ações',
               render: (_, selo) => (
                 <Space>
+                  <Button
+                    size="small"
+                    icon={<LuExternalLink />}
+                    href={selo.pagina}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Página
+                  </Button>
                   <Baixar selo={selo} />
                   {podeEditar && (
                     <>
@@ -585,7 +647,7 @@ export default function Selos() {
                       </Button>
                       <Popconfirm
                         title={`Excluir o selo de ${selo.nome}?`}
-                        description="As imagens já baixadas deixam de ser autênticas."
+                        description="A página dele e a imagem nos READMEs param de funcionar, e as imagens já baixadas deixam de ser autênticas."
                         okText="Excluir"
                         okButtonProps={{ danger: true }}
                         onConfirm={() => excluir.mutateAsync(selo.id).catch(() => {})}

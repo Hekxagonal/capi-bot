@@ -310,8 +310,10 @@ export const selosArtes = sqliteTable(
     tipo: text('tipo', { enum: ['projeto', 'expert'] }).notNull(),
     /** Only to show which one was picked. The seals use the copy in `dados`. */
     spriteId: integer('sprite_id').references(() => sprites.id, { onDelete: 'set null' }),
-    /** The PNG itself, so deleting the sprite does not change any seal. */
+    /** The drawing already in the size of the seals. Deleting the sprite does not change them. */
     dados: blob('dados', { mode: 'buffer' }).notNull(),
+    /** The close-up of the small seal. Null only in rows from before it had a size to pick. */
+    retrato: blob('retrato', { mode: 'buffer' }),
     ajustes: text('ajustes', { mode: 'json' }).$type<AjustesArteSelo>().notNull(),
     autorId: text('autor_id').notNull(),
     autorNome: text('autor_nome').notNull(),
@@ -326,10 +328,13 @@ export const selos = sqliteTable(
     id: idAuto(),
     criadoEm: criadoEm(),
     atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
+    /** Random, for the public address: a number would let anyone go through the whole list. */
+    codigo: text('codigo').notNull().default(''),
     tipo: text('tipo', { enum: ['projeto', 'expert'] }).notNull(),
     nome: text('nome').notNull(),
     github: text('github').notNull(),
     discord: text('discord').notNull(),
+    linkedin: text('linkedin').notNull().default(''),
     arteId: integer('arte_id')
       .notNull()
       .references(() => selosArtes.id),
@@ -340,7 +345,8 @@ export const selos = sqliteTable(
     autorNome: text('autor_nome').notNull(),
   },
   (t) => [
-    uniqueIndex('selos_textos').on(t.tipo, t.nome, t.github, t.discord),
+    uniqueIndex('selos_codigo').on(t.codigo),
+    uniqueIndex('selos_textos').on(t.tipo, t.nome, t.github, t.discord, t.linkedin),
     index('selos_assinatura_pequeno').on(t.assinaturaPequeno),
     index('selos_assinatura_grande').on(t.assinaturaGrande),
   ],

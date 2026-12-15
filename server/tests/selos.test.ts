@@ -1,4 +1,15 @@
-import { seloSchema, type ArtesSelo, type DadosSelo, type Selo, type TipoSelo } from '@cbb/shared';
+import {
+  htmlDoSelo,
+  previaSeloSchema,
+  linksDoSelo,
+  seloSchema,
+  type PaginaSelos,
+  type SeloPublico,
+  type ArtesSelo,
+  type DadosSelo,
+  type Selo,
+  type TipoSelo,
+} from '@cbb/shared';
 import { pino } from 'pino';
 import { PNG } from 'pngjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -8,14 +19,15 @@ import { lerAmbiente } from '../src/config';
 import { abrirBanco } from '../src/db';
 import { LETRAS } from '../src/previa/fonte';
 import { desenharSelo } from '../src/selos/desenho';
-import { lerCapivara } from '../src/services/selos';
+import { abrirSprite } from '../src/selos/reduzir';
 import { envValido, IDS } from './ambiente';
 
 const ORG = '200000000000000001';
 const MOD = '200000000000000002';
 const logger = pino({ enabled: false });
 const autor = { id: ORG, nome: 'Ana', origem: 'painel' as const };
-const semAjustes = { grandeX: 0, rostoX: 0, rostoY: 0 };
+/** Where the close-up starts when nobody says: the drawing of the tests has 60 px. */
+const semAjustes = { grandeX: 0, recorteX: 6, recorteY: -4, recorteLado: 48 };
 
 /** A made-up drawing, with a transparent border: the real ones are not in the repository. */
 function sprite(largura = 60, altura = 90, cor = 0xb0703fff, borda = 3) {
@@ -28,7 +40,9 @@ function sprite(largura = 60, altura = 90, cor = 0xb0703fff, borda = 3) {
   }
   return PNG.sync.write(png);
 }
-const arte = { capivara: lerCapivara(sprite()), ajustes: semAjustes };
+const aberto = abrirSprite(sprite())!;
+const arte = { capivara: aberto.desenho, retrato: aberto.retrato(6, -4, 48), grandeX: 0 };
+const paraSelo = (dados: Buffer) => abrirSprite(dados)?.desenho;
 
 const projeto: DadosSelo = seloSchema.parse({
   tipo: 'projeto',
@@ -40,6 +54,7 @@ const expert: DadosSelo = seloSchema.parse({
   nome: 'Zé Silva',
   github: 'ze',
   discord: 'ze.silva',
+  linkedin: 'ze-silva',
 });
 
 /** Changes the image the way an editor would. */
@@ -91,7 +106,7 @@ beforeEach(() => {
 describe('textos do selo', () => {
   it('aceita o GitHub e o Discord de várias formas e guarda uma só', () => {
     const ler = (github: string, discord: string) => {
-      const dados = seloSchema.parse({ tipo: 'expert', nome: 'Ana', github, discord });
+      const dados = previaSeloSchema.parse({ tipo: 'expert', nome: 'Ana', github, discord });
       return [dados.github, dados.discord];
     };
     expect(ler('https://github.com/ana/app/', '@ana')).toEqual(['ana/app', 'ana']);
@@ -103,8 +118,68 @@ describe('textos do selo', () => {
     expect(ler('', '')).toEqual(['', '']);
   });
 
-  it('o selo de projeto não leva Discord', () => {
-    expect(seloSchema.parse({ tipo: 'projeto', nome: 'App', discord: 'ana' }).discord).toBe('');
+  it('aceita o endereço do LinkedIn de várias formas', () => {
+    const ler = (linkedin: string) =>
+      previaSeloSchema.safeParse({ tipo: 'expert', nome: 'Ana', linkedin }).data?.linkedin;
+    for (const forma of [
+      'ana-souza',
+      '@ana-souza',
+      'linkedin.com/in/ana-souza',
+      'https://www.linkedin.com/in/ana-souza/?originalSubdomain=br',
+      'https://br.linkedin.com/in/ana-souza',
+    ]) {
+      expect(ler(forma)).toBe('ana-souza');
+    }
+    for (const errado of [
+      'linkedin.com/company/ana',
+      'ana souza',
+      'joão-silva',
+      'https://www.linkedin.com/in/jo%C3%A3o',
+      'a'.repeat(41),
+      'ab',
+    ]) {
+      expect(ler(errado)).toBeUndefined();
+    }
+  });
+
+  it('o selo de projeto só leva o GitHub', () => {
+    const selo = seloSchema.parse({ ...projeto, discord: 'ana', linkedin: 'ana' });
+    expect(selo).toMatchObject({ github: 'ana/app', discord: '', linkedin: '' });
+  });
+
+  it('mostra as pessoas com @ e os projetos com o endereço', () => {
+    const ver = (dados: DadosSelo) => linksDoSelo(dados).map(({ texto, url }) => [texto, url]);
+    expect(ver(projeto)).toEqual([['github.com/ana/app', 'https://github.com/ana/app']]);
+    expect(ver(expert)).toEqual([
+      ['@ze', 'https://github.com/ze'],
+      ['@ze.silva', null],
+      ['@ze-silva', 'https://www.linkedin.com/in/ze-silva'],
+    ]);
+    expect(ver({ ...expert, github: '', discord: 'discord.gg/abc', linkedin: '' })).toEqual([
+      ['discord.gg/abc', 'https://discord.gg/abc'],
+    ]);
+  });
+
+  it('exige um link: GitHub no projeto, qualquer um no expert', async () => {
+    const aceita = (dados: object) => seloSchema.safeParse(dados).success;
+    expect(aceita({ tipo: 'projeto', nome: 'App' })).toBe(false);
+    expect(aceita({ tipo: 'projeto', nome: 'App', discord: 'ana' })).toBe(false);
+    expect(aceita({ tipo: 'expert', nome: 'Ana' })).toBe(false);
+    expect(aceita({ tipo: 'expert', nome: 'Ana', github: 'ana' })).toBe(true);
+    expect(aceita({ tipo: 'expert', nome: 'Ana', discord: 'ana' })).toBe(true);
+    expect(aceita({ tipo: 'expert', nome: 'Ana', linkedin: 'ana' })).toBe(true);
+    // A repository does not say who the person is.
+    expect(aceita({ tipo: 'expert', nome: 'Ana', github: 'ana/app' })).toBe(false);
+
+    const { app, pedir } = await preparar();
+    const semLink = { tipo: 'projeto', nome: 'App' };
+    const r = await pedir('POST', '/api/selos', { corpo: semLink });
+    expect([r.statusCode, r.json().erro]).toEqual([400, expect.stringMatching(/GitHub/)]);
+    const { id } = app.selos.emitir(projeto, autor);
+    expect((await pedir('PUT', `/api/selos/${id}`, { corpo: semLink })).statusCode).toBe(400);
+    // The preview shows up before the link is typed.
+    const previa = await pedir('POST', '/api/selos/previa?tamanho=pequeno', { corpo: semLink });
+    expect(previa.statusCode).toBe(200);
   });
 
   it.each([
@@ -141,10 +216,10 @@ describe('desenho do selo', () => {
       ]),
     ).toMatchInlineSnapshot(`
       [
-        "384b57b78067685d",
+        "44426ecbc8101492",
         "458687d7b9d4c25f",
-        "5beb0fc21c4f696f",
-        "a1049299705b75c4",
+        "d9811204d650e544",
+        "c37718566b419f79",
       ]
     `);
   });
@@ -153,8 +228,9 @@ describe('desenho do selo', () => {
     const cheio = seloSchema.parse({
       tipo: 'expert',
       nome: 'W'.repeat(40),
-      github: `${'W'.repeat(39)}/${'W'.repeat(40)}`,
+      github: 'W'.repeat(39),
       discord: `discord.gg/${'W'.repeat(29)}`,
+      linkedin: 'W'.repeat(40),
     });
     for (const tamanho of ['pequeno', 'grande'] as const) {
       const { width, height } = PNG.sync.read(desenharSelo(cheio, tamanho, arte).paraPng(4));
@@ -321,7 +397,10 @@ describe('capivara dos selos', () => {
     const outro = app.sprites.salvar(sprite(70, 80, 0x3f7fb5ff), 'Outra', autor).id;
     const corpo = { spriteId: outro, ajustes: { grandeX: 4 } };
     const troca = await pedir('PUT', '/api/selos/artes/projeto', { corpo });
-    expect(troca.json()).toMatchObject({ spriteId: outro, ajustes: { ...semAjustes, grandeX: 4 } });
+    expect(troca.json()).toMatchObject({
+      spriteId: outro,
+      ajustes: { grandeX: 4, recorteX: 11, recorteY: -4 },
+    });
     app.sprites.excluir(spriteId, autor);
 
     expect((await imagem(id)).equals(antiga)).toBe(true);
@@ -351,32 +430,95 @@ describe('capivara dos selos', () => {
     const { app, pedir, spriteId } = await preparar({}, []);
     const url = '/api/selos/artes/expert/previa?tamanho=pequeno';
     const normal = await pedir('POST', url, { corpo: { spriteId, ajustes: {} } });
-    const movida = await pedir('POST', url, { corpo: { spriteId, ajustes: { rostoY: 5 } } });
+    const movida = await pedir('POST', url, { corpo: { spriteId, ajustes: { recorteY: 5 } } });
     expect(normal.headers['content-type']).toBe('image/png');
     expect(normal.rawPayload.equals(movida.rawPayload)).toBe(false);
     expect(app.selos.artes()).toEqual({ projeto: null, expert: null });
   });
 
-  it('a borda transparente do sprite não conta', () => {
-    expect(lerCapivara(sprite(112, 122, undefined, 40))).toMatchObject({
-      largura: 112,
-      altura: 122,
-    });
+  it('o recorte do selo pequeno é um quadrado do desenho, com ou sem links', async () => {
+    // A drawing with a different color in each pixel, to know which part is in the seal.
+    const png = new PNG({ width: 100, height: 100 });
+    for (let i = 0; i < 10_000; i++) {
+      png.data.writeUInt32BE((((i % 100) << 24) | (Math.floor(i / 100) << 16) | 0xff) >>> 0, i * 4);
+    }
+    const { desenho, retrato } = abrirSprite(PNG.sync.write(png))!;
+    const arte = { capivara: desenho, retrato: retrato(20, 30, 48), grandeX: 0 };
+    for (const github of ['', 'ana/app']) {
+      const selo = desenharSelo({ ...projeto, github }, 'pequeno', arte);
+      // The frame covers the corner of the first pixels.
+      expect(selo.ler(4 + 10, 4 + 10)).toBe('#1e2800');
+      expect(selo.ler(4 + 47, 4 + 47)).toBe('#434d00');
+      expect(selo.ler(4 + 10, 4 + 48)).not.toBe('#1e4e00');
+    }
   });
 
-  it.each([
-    ['largo demais', sprite(113, 90), /112 × 122/],
-    ['alto demais', sprite(60, 123), /112 × 122/],
-    ['muito maior que o selo', sprite(600, 600), /112 × 122/],
-    ['semitransparente', sprite(60, 90, 0xb0703f80), /semitransparentes/],
-    ['vazio', sprite(0, 0), /vazio/],
-  ])('recusa sprite %s', async (_, dados, erro) => {
+  it('o sprite que cabe não muda, e a borda transparente não conta', async () => {
+    expect(paraSelo(sprite(112, 122, undefined, 40))).toMatchObject({ largura: 112, altura: 122 });
+    const { pedir, spriteId } = await preparar();
+    const desenho = await pedir('GET', `/api/selos/desenhos/${spriteId}`);
+    expect(desenho.rawPayload.equals(paraSelo(sprite(60, 90, undefined, 0))!.paraPng(1))).toBe(
+      true,
+    );
+  });
+
+  it('o sprite grande é reduzido, sem pixels semitransparentes e com poucas cores', () => {
+    const grande = new PNG({ width: 900, height: 1200 });
+    for (let y = 0; y < 1200; y++) {
+      for (let x = 0; x < 900; x++) {
+        const borda = x < 12 || x >= 888 || y < 12 || y >= 1188;
+        // Colors that are almost the same, as in an image made by AI.
+        const tom = 176 + ((x * 7 + y * 3) % 5);
+        const cor = borda ? 0x2b1a1cff : ((tom << 24) | 0x703f00 | 0xff) >>> 0;
+        grande.data.writeUInt32BE(cor, (y * 900 + x) * 4);
+      }
+    }
+    const desenho = paraSelo(PNG.sync.write(grande))!;
+    expect(desenho).toMatchObject({ largura: 72, altura: 96 });
+    const cores = new Set<string | null>();
+    for (let y = 0; y < 96; y++) for (let x = 0; x < 72; x++) cores.add(desenho.ler(x, y));
+    expect(cores.size).toBe(2);
+    expect(desenho.ler(0, 50)).toBe('#2b1a1c');
+  });
+
+  it('o recorte muda de tamanho e o retrato continua com 48 pixels de lado', () => {
+    // Four quarters of 400 px, each with its color, reduced to a drawing of 96 px.
+    const png = new PNG({ width: 800, height: 800 });
+    const cores = [0xd97757ff, 0x3f7fb5ff, 0xf7c548ff, 0x2f8a63ff];
+    for (let y = 0; y < 800; y++) {
+      for (let x = 0; x < 800; x++) {
+        const quarto = (y < 400 ? 0 : 2) + (x < 400 ? 0 : 1);
+        png.data.writeUInt32BE(cores[quarto]!, (y * 800 + x) * 4);
+      }
+    }
+    const { desenho, retrato } = abrirSprite(PNG.sync.write(png))!;
+    expect(desenho.largura).toBe(96);
+    // The whole drawing: the quarters meet in the middle of the close-up.
+    const inteiro = retrato(0, 0, 96);
+    expect(inteiro).toMatchObject({ largura: 48, altura: 48 });
+    expect([inteiro.ler(23, 23), inteiro.ler(24, 24)]).toEqual(['#d97757', '#2f8a63']);
+    // A small square inside one quarter, and one that takes some sky.
+    const perto = retrato(4, 4, 40);
+    expect([perto.ler(0, 0), perto.ler(47, 47)]).toEqual(['#d97757', '#d97757']);
+    const comCeu = retrato(-20, -20, 136);
+    expect([comCeu.ler(0, 0), comCeu.ler(47, 47), comCeu.ler(10, 10)]).toEqual([
+      null,
+      null,
+      '#d97757',
+    ]);
+  });
+
+  it('a semitransparência vira opaco ou vazio', () => {
+    expect(paraSelo(sprite(20, 20, 0xb0703fc0))!.ler(1, 2)).toBe('#b0703f');
+    expect(paraSelo(sprite(20, 20, 0xb0703f40))!.ler(1, 2)).toBeNull();
+  });
+
+  it('recusa sprite vazio', async () => {
     const { app, pedir } = await preparar();
-    const spriteId = app.sprites.salvar(dados, 'Ruim', autor).id;
-    const corpo = { spriteId, ajustes: {} };
-    const r = await pedir('PUT', '/api/selos/artes/projeto', { corpo });
+    const spriteId = app.sprites.salvar(sprite(0, 0), 'Vazio', autor).id;
+    const r = await pedir('PUT', '/api/selos/artes/projeto', { corpo: { spriteId, ajustes: {} } });
     expect(r.statusCode).toBe(400);
-    expect(r.json().erro).toMatch(erro);
+    expect(r.json().erro).toMatch(/vazio/);
   });
 
   it('só a Organização escolhe a capivara', async () => {
@@ -387,5 +529,182 @@ describe('capivara dos selos', () => {
     expect((await pedir('PUT', url, { quem: MOD, corpo })).statusCode).toBe(403);
     const previa = await pedir('POST', `${url}/previa?tamanho=grande`, { quem: MOD, corpo });
     expect(previa.statusCode).toBe(403);
+  });
+});
+
+describe('página pública do selo', () => {
+  const semLogin = (servidor: Awaited<ReturnType<typeof preparar>>['servidor'], url: string) =>
+    servidor.inject({ method: 'GET', url: new URL(url, envValido.PUBLIC_URL).pathname });
+
+  it('mostra o selo e as imagens sem login, e nada de quem registrou', async () => {
+    const { app, servidor } = await preparar();
+    const { pagina } = app.selos.emitir(expert, autor);
+    const codigo = /\/selo\/([a-f0-9]{12})$/.exec(pagina)![1]!;
+
+    const r = await semLogin(servidor, `/api/publico/selos/${codigo}`);
+    const selo = r.json<SeloPublico>();
+    expect(selo).toMatchObject({ ...expert, pagina });
+    expect(Object.keys(selo).sort()).toEqual(
+      ['atualizadoEm', 'discord', 'github', 'imagens', 'linkedin', 'nome', 'pagina', 'tipo'].sort(),
+    );
+
+    for (const { url, largura } of Object.values(selo.imagens)) {
+      const normal = await semLogin(servidor, url);
+      expect(normal.headers).toMatchObject({
+        'content-type': 'image/png',
+        'cache-control': 'public, max-age=3600',
+        'cross-origin-resource-policy': 'cross-origin',
+      });
+      expect(PNG.sync.read(normal.rawPayload).width).toBe(largura);
+      const densa = await semLogin(servidor, url.replace('.png', '@2x.png'));
+      expect(PNG.sync.read(densa.rawPayload).width).toBe(largura * 2);
+      // What the READMEs show is authentic too.
+      expect(app.selos.verificar(normal.rawPayload).selo?.nome).toBe('Zé Silva');
+    }
+  });
+
+  it('o HTML do README leva da imagem para a página e escapa o nome', async () => {
+    const { app, servidor } = await preparar();
+    const { pagina } = app.selos.emitir({ ...projeto, nome: 'A & "B" <c>' }, autor);
+    const r = await semLogin(servidor, pagina.replace('/selo/', '/api/publico/selos/'));
+    const selo = r.json<SeloPublico>();
+    const imagem = selo.imagens.pequeno.url.replace('.png', '@2x.png');
+    expect(htmlDoSelo(selo, 'pequeno')).toBe(
+      `<a href="${pagina}"><img src="${imagem}" alt="A &amp; &quot;B&quot; &lt;c&gt; é um Projeto da comunidade Claude Builders Brasil" width="${selo.imagens.pequeno.largura}"></a>`,
+    );
+  });
+
+  it('editar mantém o endereço e muda a imagem; excluir tira os dois do ar', async () => {
+    const { app, servidor } = await preparar();
+    const antes = app.selos.emitir(projeto, autor);
+    const url = `${antes.pagina.replace('/selo/', '/api/publico/selos/')}/pequeno.png`;
+    const imagem = (await semLogin(servidor, url)).rawPayload;
+    const depois = app.selos.editar(antes.id, { ...projeto, nome: 'Outro nome' }, autor);
+    expect(depois.pagina).toBe(antes.pagina);
+    expect((await semLogin(servidor, url)).rawPayload.equals(imagem)).toBe(false);
+    app.selos.excluir(antes.id, autor);
+    expect((await semLogin(servidor, url)).statusCode).toBe(404);
+    expect((await semLogin(servidor, url.replace('/pequeno.png', ''))).statusCode).toBe(404);
+  });
+
+  it.each(['1', 'pequeno', '%00', "'%20or%201=1"])('não acha o código %s', async (codigo) => {
+    const { app, servidor } = await preparar();
+    app.selos.emitir(projeto, autor);
+    expect((await semLogin(servidor, `/api/publico/selos/${codigo}`)).statusCode).toBe(404);
+  });
+
+  it('recusa nomes de arquivo que não existem', async () => {
+    const { app, servidor } = await preparar();
+    const url = app.selos.emitir(projeto, autor).pagina.replace('/selo/', '/api/publico/selos/');
+    for (const arquivo of ['medio.png', 'pequeno@3x.png', 'pequeno', 'pequeno.svg']) {
+      expect((await semLogin(servidor, `${url}/${arquivo}`)).statusCode).toBe(404);
+    }
+  });
+
+  it('usa o endereço do site, e o do painel leva para ele', async () => {
+    const { app, servidor } = await preparar({
+      SITE_URL: 'https://site.exemplo.com',
+      PUBLIC_URL: 'https://painel.exemplo.com',
+    });
+    const { pagina } = app.selos.emitir(projeto, autor);
+    expect(pagina).toMatch(/^https:\/\/site\.exemplo\.com\/selo\//);
+    const caminho = new URL(pagina).pathname;
+    const r = await servidor.inject({ url: caminho, headers: { host: 'painel.exemplo.com' } });
+    expect([r.statusCode, r.headers.location]).toEqual([302, pagina]);
+    const html = (await servidor.inject({ url: caminho, headers: { host: 'site.exemplo.com' } }))
+      .body;
+    expect(html).toContain('Este selo é oficial!');
+    expect(html).toContain('Automação Já é um Projeto da comunidade Claude Builders Brasil.');
+    expect(html).toMatch(/og:image" content="[^"]+\/grande\.png\?v=\d+"/);
+  });
+
+  describe('lista e busca', () => {
+    const preparada = async () => {
+      const { app, servidor } = await preparar();
+      const registrar = (dados: object) =>
+        app.selos.emitir(seloSchema.parse({ tipo: 'projeto', ...dados }), autor);
+      const buscar = async (busca = '', pagina: number | string = 1) => {
+        const url = `/api/publico/selos?${new URLSearchParams({ busca, pagina: String(pagina) })}`;
+        return (await servidor.inject({ url })).json<PaginaSelos>();
+      };
+      const nomes = async (busca: string) => (await buscar(busca)).itens.map((s) => s.nome);
+      return { app, servidor, registrar, buscar, nomes };
+    };
+
+    it('lista 10 por página, do mais novo ao mais antigo, sem login', async () => {
+      const { registrar, buscar } = await preparada();
+      for (let i = 1; i <= 12; i++) registrar({ nome: `App ${i}`, github: `ana/app-${i}` });
+      const primeira = await buscar();
+      expect(primeira).toMatchObject({ total: 12, porPagina: 10 });
+      expect(primeira.itens.map((s) => s.nome)).toEqual(
+        Array.from({ length: 10 }, (_, i) => `App ${12 - i}`),
+      );
+      expect((await buscar('', 2)).itens.map((s) => s.nome)).toEqual(['App 2', 'App 1']);
+      expect(await buscar('', 3)).toMatchObject({ itens: [], total: 12 });
+      expect((await buscar('', 'abc')).itens).toHaveLength(10);
+      expect(Object.keys(primeira.itens[0]!).sort()).toEqual(
+        [
+          'atualizadoEm',
+          'discord',
+          'github',
+          'imagem',
+          'linkedin',
+          'nome',
+          'pagina',
+          'tipo',
+        ].sort(),
+      );
+    });
+
+    it('acha pelos textos, pelo link do selo e pelo da imagem', async () => {
+      const { registrar, buscar, nomes } = await preparada();
+      registrar({ nome: 'Automação Já', github: 'ana/app' });
+      registrar({ ...expert });
+      expect(await nomes('AUTOMACAO')).toEqual(['Automação Já']);
+      expect(await nomes('já ana/app')).toEqual(['Automação Já']);
+      expect(await nomes('@ze.silva')).toEqual(['Zé Silva']);
+      expect(await nomes('outro')).toEqual([]);
+      const [selo] = (await buscar('automação')).itens;
+      expect(await nomes(selo!.pagina)).toEqual(['Automação Já']);
+      expect(await nomes(selo!.imagem)).toEqual(['Automação Já']);
+      expect(await nomes('https://site.com/selo/000000000000')).toEqual([]);
+    });
+
+    it('o endereço do GitHub precisa ser o mesmo do selo', async () => {
+      const { registrar, nomes } = await preparada();
+      registrar({ nome: 'App', github: 'Ana/app' });
+      registrar({ nome: 'App maior', github: 'ana/app-maior' });
+      registrar({ nome: 'De outra pessoa', github: 'anabela/app' });
+      expect(await nomes('https://github.com/ana/app')).toEqual(['App']);
+      expect(await nomes('https://github.com/ana/app/blob/main/README.md#uso')).toEqual(['App']);
+      expect(await nomes('github.com/ana')).toEqual(['App maior', 'App']);
+      expect(await nomes('https://github.com/copia/app')).toEqual([]);
+    });
+
+    it('acha pelo usuário e pelo convite do Discord', async () => {
+      const { registrar, nomes } = await preparada();
+      registrar({ tipo: 'expert', nome: 'Bia', discord: 'bia.dev' });
+      registrar({ tipo: 'expert', nome: 'Caio', discord: 'discord.gg/AbC12' });
+      registrar({ nome: 'Sem Discord', github: 'ana/app' });
+      expect(await nomes('@bia.dev')).toEqual(['Bia']);
+      expect(await nomes('BIA.dev')).toEqual(['Bia']);
+      expect(await nomes('https://discord.gg/AbC12')).toEqual(['Caio']);
+      expect(await nomes('https://discord.com/invite/AbC12')).toEqual(['Caio']);
+      expect(await nomes('discord.gg/AbC1')).toEqual([]);
+    });
+
+    it('acha pelo LinkedIn', async () => {
+      const { registrar, nomes } = await preparada();
+      registrar({ tipo: 'expert', nome: 'Bia', linkedin: 'bia-dev' });
+      registrar({ tipo: 'expert', nome: 'Outra Bia', linkedin: 'bia-dev-2' });
+      expect(await nomes('https://www.linkedin.com/in/bia-dev/')).toEqual(['Bia']);
+      expect(await nomes('@bia-dev')).toEqual(['Outra Bia', 'Bia']);
+      expect(await nomes('linkedin.com/in/copia')).toEqual([]);
+    });
+
+    it('tem título próprio ao ser compartilhada', async () => {
+      const { servidor } = await preparada();
+      expect((await servidor.inject({ url: '/selos?busca=a' })).body).toContain('Selos oficiais');
+    });
   });
 });

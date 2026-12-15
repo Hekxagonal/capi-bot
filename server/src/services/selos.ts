@@ -1,11 +1,17 @@
+import { randomBytes } from 'node:crypto';
 import {
-  MAXIMO_SPRITE_SELO,
+  ESCALAS_SELO,
+  semAcento,
   TIPOS_SELO,
+  type AjustesArteSelo,
   type ArteSelo,
   type ArtesSelo,
   type DadosArteSelo,
   type DadosSelo,
+  type FiltroSelos,
+  type PaginaSelos,
   type Selo,
+  type SeloPublico,
   type TamanhoSelo,
   type TipoSelo,
   type VerificacaoSelo,
@@ -16,6 +22,7 @@ import type { Banco } from '../db';
 import { selos, selosArtes } from '../db/schema';
 import { desenharSelo, type Arte } from '../selos/desenho';
 import { Grade } from '../selos/grade';
+import { abrirSprite, type SpriteDoSelo } from '../selos/reduzir';
 import type { Auditoria, Autor } from './auditoria';
 import { ErroDeUso } from './erro';
 import type { Sprites } from './sprites';
@@ -42,40 +49,66 @@ function abrirPng(dados: Buffer): PNG | null {
   }
 }
 
-/** The drawing inside the PNG of a sprite, when a seal can use it as it is. */
-export function lerCapivara(dados: Buffer): Grade {
-  const { largura, altura } = MAXIMO_SPRITE_SELO;
-  const grande = `O selo não amplia nem reduz o sprite. Use um de até ${largura} × ${altura} px, com um pixel da imagem para cada pixel do desenho.`;
-  // Far from fitting, even without its border: not worth opening.
-  if (Math.max(dados.readUInt32BE(16), dados.readUInt32BE(20)) > 512) throw new ErroDeUso(grande);
-  const grade = Grade.dePng(PNG.sync.read(dados), 1);
-  if (!grade) {
-    throw new ErroDeUso(
-      'Esse sprite tem pixels semitransparentes. No selo, cada pixel precisa ser opaco ou vazio.',
-    );
+/** Public images kept in memory, of at most some 100 KB each. */
+const MAXIMO_PRONTAS = 100;
+
+const POR_PAGINA = 10;
+
+/**
+ * What someone typed to find a seal, or to check one: part of the texts, the address of the seal
+ * or of its image, or the address of a link of the seal, which has to be the same as the
+ * one in the seal.
+ */
+function procurar(busca: string): (selo: DadosSelo & { codigo: string }) => boolean {
+  const codigo = /\/selos?\/([a-f0-9]{12})\b/i.exec(busca)?.[1]?.toLowerCase();
+  if (codigo) return (selo) => selo.codigo === codigo;
+  const github = /\bgithub\.com\/([^/?#\s]+(?:\/[^/?#\s]+)?)/i.exec(busca)?.[1]?.toLowerCase();
+  if (github) {
+    return (selo) => {
+      const dele = selo.github.toLowerCase();
+      // The address of a person also brings the projects of that person.
+      return dele === github || (!github.includes('/') && dele.startsWith(`${github}/`));
+    };
   }
-  const desenho = grade.semBorda();
-  if (!desenho) throw new ErroDeUso('Esse sprite está vazio.');
-  if (desenho.largura > largura || desenho.altura > altura) throw new ErroDeUso(grande);
-  return desenho;
+  const convite = /\bdiscord(?:\.gg|\.com\/invite)\/([\w-]+)/i.exec(busca)?.[1]?.toLowerCase();
+  if (convite) return (selo) => selo.discord.toLowerCase() === `discord.gg/${convite}`;
+  const perfil = /\blinkedin\.com\/in\/([^/?#\s]+)/i.exec(busca)?.[1]?.toLowerCase();
+  if (perfil) return (selo) => selo.linkedin.toLowerCase() === perfil;
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+  return (selo) => {
+    // Both "ana/app" and "@ana" are found, however the seal shows the link.
+    const links = [selo.github, selo.discord, selo.linkedin].filter(Boolean).map((l) => `@${l}`);
+    const textos = semAcento([selo.nome, ...links].join(' '));
+    return palavras.every((palavra) => textos.includes(palavra));
+  };
 }
 
 interface Dependencias {
   db: Banco;
   auditoria: Auditoria;
   sprites: Pick<Sprites, 'dados' | 'obter'>;
+  /** Address of the public pages. */
+  site: string;
   agora?: () => Date;
 }
 
-export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }: Dependencias) {
+export function criarSelos({
+  db,
+  auditoria,
+  sprites,
+  site,
+  agora = () => new Date(),
+}: Dependencias) {
   const colunas = {
     id: selos.id,
+    codigo: selos.codigo,
     criadoEm: selos.criadoEm,
     atualizadoEm: selos.atualizadoEm,
     tipo: selos.tipo,
     nome: selos.nome,
     github: selos.github,
     discord: selos.discord,
+    linkedin: selos.linkedin,
     autorNome: selos.autorNome,
     arteId: selos.arteId,
   };
@@ -88,9 +121,11 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
       .limit(1)
       .get();
   type LinhaArte = NonNullable<ReturnType<typeof ultimaArte>>;
-  const abrir = ({ dados, ajustes }: Pick<LinhaArte, 'dados' | 'ajustes'>): Arte => ({
-    capivara: lerCapivara(dados),
-    ajustes,
+  const lerGrade = (dados: Buffer) => Grade.dePng(PNG.sync.read(dados), 1)!;
+  const abrir = ({ dados, retrato, ajustes }: LinhaArte): Arte => ({
+    capivara: lerGrade(dados),
+    retrato: lerGrade(retrato ?? dados),
+    grandeX: ajustes.grandeX,
   });
   const arteEmUso = (tipo: TipoSelo): LinhaArte => {
     const arte = ultimaArte(tipo);
@@ -106,24 +141,54 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
     criadoEm: linha.criadoEm.toISOString(),
     autorNome: linha.autorNome,
   });
-  const dadosDoSprite = (id: number) => {
-    const dados = sprites.dados(id);
+  // The PNG of a sprite never changes, and the preview asks for the same one many times.
+  let ultimoAberto: { spriteId: number; sprite: SpriteDoSelo } | null = null;
+  function abrirEscolhido(spriteId: number): SpriteDoSelo {
+    const dados = sprites.dados(spriteId);
     if (!dados) throw new ErroDeUso('Esse sprite não existe.');
-    return dados;
-  };
+    if (ultimoAberto?.spriteId === spriteId) return ultimoAberto.sprite;
+    const sprite = abrirSprite(dados);
+    if (!sprite) throw new ErroDeUso('Esse sprite está vazio.');
+    ultimoAberto = { spriteId, sprite };
+    return sprite;
+  }
+  /** The drawings of a choice, and its numbers with the ones nobody said. */
+  function montar({ spriteId, ajustes }: DadosArteSelo): { arte: Arte; ajustes: AjustesArteSelo } {
+    const { desenho, retrato } = abrirEscolhido(spriteId);
+    const {
+      recorteLado,
+      recorteX = Math.round((desenho.largura - recorteLado) / 2),
+      recorteY = -4,
+      grandeX,
+    } = ajustes;
+    return {
+      arte: { capivara: desenho, retrato: retrato(recorteX, recorteY, recorteLado), grandeX },
+      ajustes: { recorteX, recorteY, recorteLado, grandeX },
+    };
+  }
 
-  type Linha = Omit<Selo, 'criadoEm' | 'atualizadoEm' | 'arteAtual'> & {
+  type Linha = Omit<Selo, 'criadoEm' | 'atualizadoEm' | 'arteAtual' | 'pagina'> & {
+    codigo: string;
     criadoEm: Date;
     atualizadoEm: Date;
     arteId: number;
   };
-  const paraSelo = ({ arteId, ...linha }: Linha): Selo => ({
+  /** Public images already drawn. The oldest one leaves when there are too many. */
+  const prontas = new Map<string, Buffer>();
+  const paginaDe = (codigo: string) => `${site}/selo/${codigo}`;
+  const paraSelo = ({ arteId, codigo, ...linha }: Linha): Selo => ({
     ...linha,
+    pagina: paginaDe(codigo),
     arteAtual: arteId === ultimaArte(linha.tipo)?.id,
     criadoEm: linha.criadoEm.toISOString(),
     atualizadoEm: linha.atualizadoEm.toISOString(),
   });
-  const textosDe = ({ nome, github, discord }: DadosSelo) => ({ nome, github, discord });
+  const textosDe = ({ nome, github, discord, linkedin }: DadosSelo) => ({
+    nome,
+    github,
+    discord,
+    linkedin,
+  });
   /** A seal always comes out with the capybara in use, and keeps it when another one is picked. */
   const desenhado = (dados: DadosSelo, linha: LinhaArte) => {
     const arte = abrir(linha);
@@ -140,8 +205,10 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
     if (!linha) throw new ErroDeUso('Esse selo não existe.');
     return linha;
   }
+  const peloCodigo = (codigo: string): Linha | undefined =>
+    db.select(colunas).from(selos).where(eq(selos.codigo, codigo)).get();
   const obter = (id: number) => paraSelo(obterLinha(id));
-  const igualA = ({ tipo, nome, github, discord }: DadosSelo) =>
+  const igualA = ({ tipo, nome, github, discord, linkedin }: DadosSelo) =>
     db
       .select(colunas)
       .from(selos)
@@ -151,6 +218,7 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
           eq(selos.nome, nome),
           eq(selos.github, github),
           eq(selos.discord, discord),
+          eq(selos.linkedin, linkedin),
         ),
       )
       .get();
@@ -165,15 +233,16 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
     },
 
     /** Picks the capybara of the next seals of a type. The ones already issued keep theirs. */
-    definirArte(tipo: TipoSelo, { spriteId, ajustes }: DadosArteSelo, autor: Autor): ArteSelo {
-      const dados = dadosDoSprite(spriteId);
-      lerCapivara(dados);
+    definirArte(tipo: TipoSelo, escolha: DadosArteSelo, autor: Autor): ArteSelo {
+      const { spriteId } = escolha;
+      const { arte, ajustes } = montar(escolha);
+      const dados = arte.capivara.paraPng(1);
+      const retrato = arte.retrato.paraPng(1);
       const antes = ultimaArte(tipo);
       if (
         antes?.dados.equals(dados) &&
-        antes.ajustes.grandeX === ajustes.grandeX &&
-        antes.ajustes.rostoX === ajustes.rostoX &&
-        antes.ajustes.rostoY === ajustes.rostoY
+        antes.retrato?.equals(retrato) &&
+        antes.ajustes.grandeX === ajustes.grandeX
       ) {
         return paraArte(antes);
       }
@@ -184,6 +253,7 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
           tipo,
           spriteId,
           dados,
+          retrato,
           ajustes,
           autorId: autor.id,
           autorNome: autor.nome,
@@ -198,11 +268,13 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
       return paraArte(linha);
     },
 
-    previaDaArte(tipo: TipoSelo, { spriteId, ajustes }: DadosArteSelo, tamanho: TamanhoSelo) {
+    /** The PNG over which the close-up is picked: one image pixel for each pixel of the drawing. */
+    desenho: (spriteId: number): Buffer => abrirEscolhido(spriteId).desenho.paraPng(1),
+
+    previaDaArte(tipo: TipoSelo, escolha: DadosArteSelo, tamanho: TamanhoSelo) {
       const nome = tipo === 'expert' ? 'Nome da pessoa' : 'Nome do projeto';
-      const exemplo = { tipo, nome, github: '', discord: '' };
-      const arte = abrir({ dados: dadosDoSprite(spriteId), ajustes });
-      return desenharSelo(exemplo, tamanho, arte).paraPng(2);
+      const exemplo = { tipo, nome, github: '', discord: '', linkedin: '' };
+      return desenharSelo(exemplo, tamanho, montar(escolha).arte).paraPng(2);
     },
 
     listar: (): Selo[] =>
@@ -223,6 +295,7 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
         .insert(selos)
         .values({
           ...desenhado(dados, arte),
+          codigo: randomBytes(6).toString('hex'),
           criadoEm: momento,
           atualizadoEm: momento,
           autorId: autor.id,
@@ -275,6 +348,60 @@ export function criarSelos({ db, auditoria, sprites, agora = () => new Date() }:
     imagem(id: number, tamanho: TamanhoSelo, escala: number): Buffer {
       const selo = obterLinha(id);
       return desenharSelo(selo, tamanho, arteDoSelo(selo.arteId)).paraPng(escala);
+    },
+
+    /** The public list. There are few seals, so the search goes through all of them. */
+    listarPublicos({ busca, pagina }: FiltroSelos): PaginaSelos {
+      const achados = db
+        .select(colunas)
+        .from(selos)
+        .orderBy(desc(selos.id))
+        .all()
+        .filter(procurar(busca));
+      const inicio = (pagina - 1) * POR_PAGINA;
+      return {
+        itens: achados.slice(inicio, inicio + POR_PAGINA).map((selo) => ({
+          tipo: selo.tipo,
+          ...textosDe(selo),
+          atualizadoEm: selo.atualizadoEm.toISOString(),
+          pagina: paginaDe(selo.codigo),
+          imagem: `${site}/api/publico/selos/${selo.codigo}/pequeno.png`,
+        })),
+        total: achados.length,
+        porPagina: POR_PAGINA,
+      };
+    },
+
+    /** What the public page shows. Null when no seal has this code. */
+    publico(codigo: string): SeloPublico | null {
+      const selo = peloCodigo(codigo);
+      if (!selo) return null;
+      const arte = arteDoSelo(selo.arteId);
+      const imagem = (tamanho: TamanhoSelo) => ({
+        url: `${site}/api/publico/selos/${codigo}/${tamanho}.png`,
+        largura: desenharSelo(selo, tamanho, arte).largura * ESCALAS_SELO[0],
+      });
+      return {
+        tipo: selo.tipo,
+        ...textosDe(selo),
+        atualizadoEm: selo.atualizadoEm.toISOString(),
+        pagina: paginaDe(codigo),
+        imagens: { pequeno: imagem('pequeno'), grande: imagem('grande') },
+      };
+    },
+
+    /** Drawing takes a while, and any README can ask for it, so the last ones are kept. */
+    imagemPublica(codigo: string, tamanho: TamanhoSelo, escala: number): Buffer | null {
+      const selo = peloCodigo(codigo);
+      if (!selo) return null;
+      const chave = [codigo, selo.atualizadoEm.getTime(), tamanho, escala].join();
+      let imagem = prontas.get(chave);
+      if (!imagem) {
+        imagem = desenharSelo(selo, tamanho, arteDoSelo(selo.arteId)).paraPng(escala);
+        if (prontas.size >= MAXIMO_PRONTAS) prontas.delete(prontas.keys().next().value!);
+        prontas.set(chave, imagem);
+      }
+      return imagem;
     },
 
     previa: (dados: DadosSelo, tamanho: TamanhoSelo): Buffer =>

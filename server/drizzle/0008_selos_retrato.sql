@@ -1,0 +1,1 @@
+ALTER TABLE `selos_artes` ADD `retrato` blob;

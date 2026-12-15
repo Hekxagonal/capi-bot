@@ -79,21 +79,6 @@ export class Grade {
     }
   }
 
-  /** Without the empty border around the drawing. Null when there is nothing drawn. */
-  semBorda(): Grade | null {
-    let [x0, y0, x1, y1] = [this.largura, this.altura, -1, -1];
-    for (let y = 0; y < this.altura; y++) {
-      for (let x = 0; x < this.largura; x++) {
-        if (!this.ler(x, y)) continue;
-        [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
-      }
-    }
-    if (x1 < 0) return null;
-    const recorte = new Grade(x1 - x0 + 1, y1 - y0 + 1);
-    recorte.colar(this, -x0, -y0);
-    return recorte;
-  }
-
   /** The same drawing always gives the same value, whatever the size of the exported image. */
   assinatura(): string {
     return createHash('sha256')

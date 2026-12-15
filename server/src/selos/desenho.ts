@@ -1,4 +1,12 @@
-import type { AjustesArteSelo, DadosSelo, TamanhoSelo, TipoSelo } from '@cbb/shared';
+import {
+  FRASES_SELO,
+  LADO_RETRATO_SELO,
+  type DadosSelo,
+  type TamanhoSelo,
+  type TipoSelo,
+  linksDoSelo,
+  type LinkSelo,
+} from '@cbb/shared';
 import { CORES } from './cores';
 import { Grade } from './grade';
 import { escrever, letraMicro, letraMini } from './letras';
@@ -36,6 +44,20 @@ const ICONES = {
     '.####..####.',
     '...##..##...',
   ],
+  linkedin: [
+    '.##########.',
+    '############',
+    '##..########',
+    '##..########',
+    '############',
+    '##..#......#',
+    '##..#..##..#',
+    '##..#..##..#',
+    '##..#..##..#',
+    '##..#..##..#',
+    '############',
+    '.##########.',
+  ],
 };
 
 interface Tema {
@@ -49,15 +71,15 @@ interface Tema {
   borda: string;
   /** Light, base and dark tones. */
   moldura: [string, string, string];
-  /** Where the middle of the capybara goes, in the large seal and in the close-up. */
-  centro: Record<TamanhoSelo, number>;
+  /** Where the middle of the capybara goes in the large seal. */
+  centro: number;
   /** Background of the close-up of the small seal. */
-  retrato: (altura: number) => Grade;
+  retrato: (g: Grade) => void;
 }
 
 const TEMAS: Record<TipoSelo, Tema> = {
   projeto: {
-    frase: 'é um Projeto da comunidade',
+    frase: FRASES_SELO.projeto,
     ceu: CORES.ceu,
     horizonte: { pequeno: CORES.morroEscuro, grande: CORES.ceuClaro },
     morro: CORES.morro,
@@ -65,16 +87,15 @@ const TEMAS: Record<TipoSelo, Tema> = {
     chao: CORES.chao,
     borda: CORES.grama,
     moldura: [CORES.laranjaClaro, CORES.laranja, CORES.laranjaEscuro],
-    centro: { pequeno: 19, grande: 61 },
-    retrato(altura) {
-      const g = new Grade(48, altura, CORES.sol);
-      g.degrade(CORES.sol, CORES.ocre, altura);
+    centro: 61,
+    retrato(g) {
+      g.retangulo(0, 0, g.largura, g.altura, CORES.sol);
+      g.degrade(CORES.sol, CORES.ocre, g.altura);
       g.elipse(23, 23, 22, 22, CORES.solClaro);
-      return g;
     },
   },
   expert: {
-    frase: 'é um expert da comunidade',
+    frase: FRASES_SELO.expert,
     ceu: CORES.azulEscuro,
     horizonte: { pequeno: CORES.azul, grande: CORES.azul },
     morro: CORES.azulEscuro,
@@ -82,46 +103,33 @@ const TEMAS: Record<TipoSelo, Tema> = {
     chao: CORES.noiteEscura,
     borda: CORES.azulClaro,
     moldura: [CORES.solClaro, CORES.sol, CORES.ocre],
-    centro: { pequeno: 29.5, grande: 62.5 },
-    retrato(altura) {
-      const g = new Grade(70, altura, CORES.azulEscuro);
-      g.degrade(CORES.azulEscuro, CORES.azul, altura);
+    centro: 62.5,
+    retrato(g) {
+      g.retangulo(0, 0, g.largura, g.altura, CORES.azulEscuro);
+      g.degrade(CORES.azulEscuro, CORES.azul, g.altura);
       g.elipse(24, 24, 25, 25, CORES.sol);
       g.elipse(24, 24, 21, 21, CORES.solClaro);
-      return g;
     },
   },
 };
 
 /** The capybara of a type of seal. It is sent in the dashboard: none comes with the code. */
 export interface Arte {
+  /** Whole, for the large seal. */
   capivara: Grade;
-  ajustes: AjustesArteSelo;
+  /** The close-up of the small seal, already in its size. */
+  retrato: Grade;
+  /** How far the whole one leaves the middle of the light. */
+  grandeX: number;
 }
 
-const centralizar = ({ largura }: Grade, centro: number) => Math.round(centro - largura / 2);
-
-interface Link {
-  icone: keyof typeof ICONES;
-  texto: string;
-}
-
-function linksDe({ github, discord }: DadosSelo): Link[] {
-  const links: Link[] = [];
-  if (github) links.push({ icone: 'github', texto: `github.com/${github}` });
-  if (discord) {
-    links.push({ icone: 'discord', texto: discord.includes('/') ? discord : `@${discord}` });
-  }
-  return links;
-}
-
-const larguraDosLinks = (links: Link[]) =>
+const larguraDosLinks = (links: LinkSelo[]) =>
   links.reduce((soma, { texto }) => soma + 16 + letraMini.medir(texto) + 12, -12);
 
-function escreverLinks(g: Grade, x: number, y: number, links: Link[]) {
+function escreverLinks(g: Grade, x: number, y: number, links: LinkSelo[]) {
   let coluna = x;
-  for (const { icone, texto } of links) {
-    const desenho = ICONES[icone];
+  for (const { rede, texto } of links) {
+    const desenho = ICONES[rede];
     g.texto(coluna, y + Math.floor((12 - desenho.length) / 2), desenho, { '#': CORES.creme });
     letraMini.escrever(g, coluna + 16, y + 3, texto, CORES.metal);
     coluna += 16 + letraMini.medir(texto) + 12;
@@ -177,14 +185,12 @@ function rodape(g: Grade, x: number, y: number) {
   letraMicro.escrever(g, inicio, y + 1, AVISO, CORES.metalEscuro);
 }
 
-function desenharPequeno(nome: string, tema: Tema, links: Link[], { capivara, ajustes }: Arte) {
+function desenharPequeno(nome: string, tema: Tema, links: LinkSelo[], arte: Arte) {
   const extra = links.length ? LINHA_DOS_LINKS : 0;
-  const retrato = tema.retrato(48 + extra);
-  retrato.colar(
-    capivara,
-    centralizar(capivara, tema.centro.pequeno) + ajustes.rostoX,
-    4 + ajustes.rostoY,
-  );
+  // With links, the seal grows below the close-up, which stays square over the ground.
+  const retrato = new Grade(LADO_RETRATO_SELO, LADO_RETRATO_SELO);
+  tema.retrato(retrato);
+  retrato.colar(arte.retrato, 0, 0);
   const divisa = retrato.largura + 4;
   const x = divisa + 12;
   const largura = x + Math.max(236, nome.length * LETRA, larguraDosLinks(links)) + 28;
@@ -199,11 +205,11 @@ function desenharPequeno(nome: string, tema: Tema, links: Link[], { capivara, aj
   escrever(g, x, 10, nome, CORES.sol);
   letraMini.escrever(g, x, 24, tema.frase, CORES.creme);
   escreverLinks(g, x, 35, links);
-  rodape(g, x, base + 5);
+  rodape(g, extra ? 12 : x, base + 5);
   moldura(g, tema.moldura);
-  // Between the portrait and the texts, in the color of the frame.
-  g.retangulo(divisa, 3, 4, 50 + extra, CORES.contorno);
-  g.retangulo(divisa + 1, 2, 2, 52 + extra, tema.moldura[1]);
+  // Between the portrait and the texts, in the color of the frame. It stops at the ground.
+  g.retangulo(divisa, 3, 4, extra ? base - 3 : 50, CORES.contorno);
+  g.retangulo(divisa + 1, 2, 2, extra ? base - 2 : 52, tema.moldura[1]);
   return g;
 }
 
@@ -218,7 +224,7 @@ function quebrar(nome: string) {
   return [[nome], ...opcoes].sort((a, b) => maior(a) - maior(b))[0]!;
 }
 
-function desenharGrande(nome: string, tema: Tema, links: Link[], { capivara, ajustes }: Arte) {
+function desenharGrande(nome: string, tema: Tema, links: LinkSelo[], { capivara, grandeX }: Arte) {
   const linhas = quebrar(nome);
   const textos = Math.max(...linhas.map((l) => l.length * LETRA * 2), larguraDosLinks(links));
   const largura = Math.max(256, textos) + 144;
@@ -240,7 +246,7 @@ function desenharGrande(nome: string, tema: Tema, links: Link[], { capivara, aju
   chao(g, base, tema);
   g.colar(
     capivara,
-    centralizar(capivara, tema.centro.grande) + ajustes.grandeX,
+    Math.round(tema.centro - capivara.largura / 2) + grandeX,
     base + 4 - capivara.altura,
   );
 
@@ -258,11 +264,11 @@ function desenharGrande(nome: string, tema: Tema, links: Link[], { capivara, aju
 }
 
 /**
- * Draws a seal. The same texts and the same capybara must always give the same pixels: they are what tells an
- * authentic seal from a fake one, so a change here leaves the images already issued apart from
- * the ones drawn again. The tests keep the signature of a seal of each type to catch that.
+ * Draws a seal. The same texts and the same capybara must always give the same pixels: they
+ * are what tells an authentic seal from a fake one, so a change here leaves the images already
+ * issued apart from the ones drawn again. The tests keep the signature of a seal of each type to catch that.
  */
 export function desenharSelo(dados: DadosSelo, tamanho: TamanhoSelo, arte: Arte): Grade {
   const desenhar = tamanho === 'pequeno' ? desenharPequeno : desenharGrande;
-  return desenhar(dados.nome, TEMAS[dados.tipo], linksDe(dados), arte);
+  return desenhar(dados.nome, TEMAS[dados.tipo], linksDoSelo(dados), arte);
 }

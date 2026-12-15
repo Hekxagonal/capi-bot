@@ -1,6 +1,8 @@
 import {
   arteSeloSchema,
   ESCALAS_SELO,
+  filtroSelosSchema,
+  previaSeloSchema,
   seloSchema,
   TAMANHOS_SELO,
   tipoSeloSchema,
@@ -24,6 +26,16 @@ const imagemSchema = tamanhoSchema.extend({
     .default(2),
 });
 
+const UMA_HORA = 3600;
+/** "pequeno.png" or "pequeno@2x.png", for dense screens. */
+const arquivoSchema = z
+  .string()
+  .regex(/^(pequeno|grande)(@2x)?\.png$/)
+  .transform((arquivo) => ({
+    tamanho: arquivo.replace(/(@2x)?\.png$/, '') as TamanhoSelo,
+    escala: ESCALAS_SELO[arquivo.includes('@2x') ? 1 : 0],
+  }));
+
 type Nivel = { config: { nivel: 'moderacao' | 'organizacao' } };
 
 /** Registered after the blog routes, which teach the server to take an image as the body. */
@@ -32,6 +44,30 @@ export function registrarRotasSelos(
   selos: Selos,
   { ver, editar }: { ver: Nivel; editar: Nivel },
 ) {
+  const publico = { config: { nivel: 'publico' as const } };
+  type DoSelo = { Params: { codigo: string; arquivo: string } };
+  servidor.get('/api/publico/selos', publico, async (req) =>
+    selos.listarPublicos(filtroSelosSchema.parse(req.query)),
+  );
+  servidor.get<DoSelo>('/api/publico/selos/:codigo', publico, async (req, reply) => {
+    const selo = selos.publico(req.params.codigo);
+    return selo ?? reply.code(404).send({ erro: 'Selo não encontrado.' });
+  });
+  /** The images that the READMEs show. An edited seal keeps the address, so the cache is short. */
+  servidor.get<DoSelo>('/api/publico/selos/:codigo/:arquivo', publico, async (req, reply) => {
+    const arquivo = arquivoSchema.safeParse(req.params.arquivo).data;
+    const imagem =
+      arquivo && selos.imagemPublica(req.params.codigo, arquivo.tamanho, arquivo.escala);
+    if (!imagem) return reply.code(404).send({ erro: 'Selo não encontrado.' });
+    return (
+      reply
+        .header('Cache-Control', `public, max-age=${UMA_HORA}`)
+        // helmet allows only this site, and the seal is made to be shown in others.
+        .header('Cross-Origin-Resource-Policy', 'cross-origin')
+        .type('image/png')
+        .send(imagem)
+    );
+  });
   servidor.get('/api/selos', ver, async () => selos.listar());
   servidor.get('/api/selos/:id/imagem', ver, async (req, reply) => {
     const { tamanho, escala } = imagemSchema.parse(req.query);
@@ -47,6 +83,13 @@ export function registrarRotasSelos(
       arteSeloSchema.parse(req.body),
       autorDaSessao(req),
     ),
+  );
+  /** A sprite in the size it has in the seals, to pick the close-up over it. */
+  servidor.get('/api/selos/desenhos/:id', editar, async (req, reply) =>
+    reply
+      .header('Cache-Control', 'private, max-age=3600')
+      .type('image/png')
+      .send(selos.desenho(idSchema.parse(req.params).id)),
   );
   /** An example seal with the capybara being picked. Nothing is saved. */
   servidor.post('/api/selos/artes/:tipo/previa', editar, async (req, reply) =>
@@ -76,7 +119,7 @@ export function registrarRotasSelos(
     reply
       .header('Cache-Control', 'no-store')
       .type('image/png')
-      .send(selos.previa(seloSchema.parse(req.body), tamanhoSchema.parse(req.query).tamanho)),
+      .send(selos.previa(previaSeloSchema.parse(req.body), tamanhoSchema.parse(req.query).tamanho)),
   );
   /** The PNG is the body. */
   servidor.post('/api/selos/verificar', ver, async (req) => {

@@ -193,13 +193,16 @@ Na primeira vez, envie um sprite e clique em **Usar como padrão**. Ele aparece 
 
 ## Selos
 
-A página **Selos** do painel gera os selos da comunidade em PNG, em dois tipos: **Projeto** e **Expert**. O cenário de cada tipo é fixo, e só os textos mudam: nome, GitHub e, no selo de expert, Discord.
+A página **Selos** do painel gera os selos da comunidade em PNG, em dois tipos: **Projeto** e **Expert**. O cenário de cada tipo é fixo, e só os textos mudam: nome, GitHub e, no selo de expert, Discord e LinkedIn. O link é obrigatório, para um selo não servir a outro projeto ou pessoa de mesmo nome: GitHub no selo de projeto; pelo menos um dos três no de expert, que aparecem como `@usuario`.
 
-Na primeira vez, envie os sprites dos selos na página Sprites e clique em **Capivara dos selos** para escolher o de cada tipo e ajustar a posição. O selo não redimensiona o sprite: use um de até 112 × 122 px, sem pixels semitransparentes.
+Na primeira vez, clique em **Capivara dos selos**, escolha um sprite para cada tipo e arraste o quadrado até o rosto, puxando os cantos para mudar o tamanho: esse recorte aparece no selo pequeno. No grande, a capivara aparece inteira. Sprites maiores que o selo são reduzidos para a grade dele, com um pixel da imagem para cada pixel do desenho.
 
 - Cada selo sai em dois tamanhos, pequeno e grande, com uma versão `@2x` de cada um para telas de alta densidade.
 - O banco guarda os textos, a capivara usada e a assinatura dos pixels, não as imagens. O painel desenha o selo de novo a cada download.
 - Trocar a capivara de um tipo só vale para os próximos selos. Os já registrados continuam com a antiga, e autênticos, até serem editados.
+- Cada selo tem uma página pública, em `/selo/<código>`, que diz que ele é oficial. Ela mostra os links e copia o endereço público da imagem ou o HTML pronto para um README do GitHub, em que a imagem leva de volta a essa página.
+- O endereço da página e o da imagem não mudam quando o selo é editado: a imagem nos READMEs se atualiza sozinha depois que as cópias guardadas no caminho vencem (1 hora na Capi; o GitHub pode demorar mais). Excluir o selo tira os dois do ar.
+- A página pública `/selos` lista os selos registrados, do mais novo ao mais antigo, com uma busca para conferir se um selo é verdadeiro: pelo nome, pelo usuário no GitHub, no Discord ou no LinkedIn, ou colando o link do selo, da imagem ou de uma dessas redes.
 - **Verificar selo** compara um PNG, pixel a pixel, com os selos registrados. Print, cópia redimensionada ou convertida para outro formato não passa: peça o arquivo original ou procure o nome na lista.
 - Editar ou excluir um selo faz as imagens antigas dele deixarem de ser autênticas.
 
@@ -207,7 +210,7 @@ O desenho do cenário fica em [`server/src/selos/`](server/src/selos/desenho.ts)
 
 ## Agentes (MCP)
 
-O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, sprites e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, sprites, capivara dos selos e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
 
 Para ligar um agente:
 

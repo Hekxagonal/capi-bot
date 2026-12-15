@@ -1,89 +1,7 @@
 import './links.css';
 import { useRef, useState } from 'react';
 import { Fundo } from './Fundo';
-
-// Icons are drawn on a small grid, one character for each pixel.
-const ICONES = {
-  discord: [
-    '..##....##..',
-    '.##########.',
-    '############',
-    '###..##..###',
-    '###..##..###',
-    '############',
-    '############',
-    '.###....###.',
-    '..#......#..',
-  ],
-  blog: [
-    '.#######....',
-    '.########...',
-    '.#########..',
-    '.##########.',
-    '.##########.',
-    '.#......###.',
-    '.##########.',
-    '.#......###.',
-    '.##########.',
-    '.#....#####.',
-    '.##########.',
-    '.##########.',
-  ],
-  github: [
-    '...######...',
-    '.##########.',
-    '.##.####.##.',
-    '###......###',
-    '##........##',
-    '##........##',
-    '###......###',
-    '####....####',
-    '##.##..#####',
-    '.##....####.',
-    '.####..####.',
-    '...##..##...',
-  ],
-  link: [
-    '......#####.',
-    '.....##...##',
-    '.....#..#..#',
-    '....##.##..#',
-    '...##.##..##',
-    '..##.##.###.',
-    '.###.##.##..',
-    '##..##.##...',
-    '#..##.##....',
-    '#..#..#.....',
-    '##...##.....',
-    '.#####......',
-  ],
-  capi: [
-    '.##......##.',
-    '.##......##.',
-    '############',
-    '############',
-    '##.######.##',
-    '############',
-    '####....####',
-    '###.####.###',
-    '###......###',
-    '.##########.',
-    '..########..',
-  ],
-  barro: [
-    '...######...',
-    '..########..',
-    '....####....',
-    '...######...',
-    '.##########.',
-    '############',
-    '############',
-    '############',
-    '.##########.',
-    '..########..',
-    '...######...',
-  ],
-};
+import { Icone, type NomeDoIcone } from './Icone';
 
 interface Atalho {
   nome: string;
@@ -91,11 +9,11 @@ interface Atalho {
   url: string;
   /** Color of the icon: the brand's own, when the link goes to another site. */
   cor: string;
-  icone: keyof typeof ICONES;
+  icone: NomeDoIcone;
 }
 
 /** The buttons of the page, in order, one group for each column. */
-const GRUPOS: { titulo: string; icone: keyof typeof ICONES; atalhos: Atalho[] }[] = [
+const GRUPOS: { titulo: string; icone: NomeDoIcone; atalhos: Atalho[] }[] = [
   {
     titulo: 'Links',
     icone: 'link',
@@ -113,6 +31,13 @@ const GRUPOS: { titulo: string; icone: keyof typeof ICONES; atalhos: Atalho[] }[
         url: '/blog',
         cor: '#a94f37',
         icone: 'blog',
+      },
+      {
+        nome: 'Selos',
+        descricao: 'Confira se um selo é oficial',
+        url: '/selos',
+        cor: '#2f8a63',
+        icone: 'selo',
       },
     ],
   },
@@ -137,25 +62,6 @@ const GRUPOS: { titulo: string; icone: keyof typeof ICONES; atalhos: Atalho[] }[
     ],
   },
 ];
-
-function Icone({ nome, cor }: { nome: keyof typeof ICONES; cor: string }) {
-  const linhas = ICONES[nome];
-  return (
-    <svg
-      className="links-icone"
-      viewBox={`0 0 12 ${linhas.length}`}
-      shapeRendering="crispEdges"
-      fill={cor}
-      aria-hidden
-    >
-      {linhas.flatMap((linha, y) =>
-        [...linha].map((c, x) =>
-          c === '#' ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} /> : null,
-        ),
-      )}
-    </svg>
-  );
-}
 
 export function Links() {
   const mascote = useRef<HTMLDivElement>(null);

@@ -1,0 +1,137 @@
+.selo-conteudo {
+  max-width: 880px;
+}
+
+.selo-titulo {
+  margin: 0;
+  color: #f7c548;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 36px;
+  text-shadow: 4px 4px 0 #2b1a1c;
+  text-wrap: balance;
+}
+
+.selo-conteudo .links-descricao {
+  overflow-wrap: anywhere;
+}
+
+.selo-imagem {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 32px 0 16px;
+}
+
+.selo-tamanhos {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+.selo-tamanhos button {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.selo-tamanhos button:hover,
+.selo-tamanhos button:focus-visible,
+.selo-tamanhos button[aria-pressed='true'] {
+  background: #f7c548;
+  outline: none;
+}
+
+.selo-conteudo button.links-atalho {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.selo-conteudo small {
+  overflow-wrap: anywhere;
+}
+
+.selo-saidas {
+  gap: 12px 24px;
+  margin-top: 32px;
+}
+
+.selo-saidas .links-atalho {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 280px;
+}
+
+/* The list of seals. */
+.selos-conteudo {
+  max-width: 688px;
+}
+
+.selos-busca {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.selos-resultado {
+  margin: 24px 0 0;
+  font-size: 10px;
+  line-height: 18px;
+  text-shadow: 2px 2px 0 #2b1a1c;
+}
+
+.selos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.selos-lista a {
+  display: block;
+}
+
+.selos-lista a:hover,
+.selos-lista a:focus-visible {
+  outline: 4px solid #f7c548;
+  outline-offset: 2px;
+}
+
+.selos-lista img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.selos-aviso {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 24px;
+  text-align: left;
+}
+
+.selos-paginas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 24px;
+  font-size: 10px;
+  line-height: 16px;
+  text-shadow: 2px 2px 0 #2b1a1c;
+}
+
+.selos-paginas a {
+  padding: 4px 12px;
+  text-decoration: none;
+  text-shadow: none;
+}
+
+.selos-paginas a:hover,
+.selos-paginas a:focus-visible {
+  background: #f7c548;
+  outline: none;
+}

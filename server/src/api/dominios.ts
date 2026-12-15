@@ -3,7 +3,7 @@ import type { Ambiente } from '../config';
 import { ehApiPublica } from './guarda';
 
 const DO_PAINEL = /^\/(painel|auth|api|mcp|oauth|\.well-known)(\/|\?|$)/;
-const DO_BLOG = /^\/blog(\/|\?|$)/;
+const DO_SITE = /^\/(blog|selos?)(\/|\?|$)/;
 
 /**
  * With SITE_URL, the public pages and the dashboard answer on different hosts: the site never
@@ -27,6 +27,6 @@ export function separarDominios(servidor: FastifyInstance, env: Ambiente) {
     // Any other host, such as the health check on localhost, is left alone.
     if (req.host !== painel) return;
     if (restrito || ehApiPublica(caminho) || caminho.startsWith('/assets/')) return;
-    return reply.redirect(DO_BLOG.test(caminho) ? `${env.SITE_URL}${caminho}` : '/painel');
+    return reply.redirect(DO_SITE.test(caminho) ? `${env.SITE_URL}${caminho}` : '/painel');
   });
 }

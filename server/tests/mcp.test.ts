@@ -407,6 +407,39 @@ describe('ferramentas', () => {
     });
   });
 
+  it('escolhe a capivara dos selos e o recorte, com os números', async () => {
+    const { conectar, chamar, mcp, app } = await preparar();
+    const { access_token } = await conectar();
+    const png = new PNG({ width: 600, height: 900 });
+    png.data.fill(255);
+    const autor = { id: ORG, nome: 'Ana', origem: 'painel' as const };
+    const spriteId = app.sprites.salvar(PNG.sync.write(png), 'Feliz', autor).id;
+
+    const ver = async (mostrar?: string) => {
+      const r = await mcp(access_token, 'tools/call', {
+        name: 'ver_previa_capivara_selo',
+        arguments: { tipo: 'expert', spriteId, recorteX: 3, recorteLado: 60, mostrar },
+      });
+      const [imagem] = r.json<{ result: { content: { data: string }[] } }>().result.content;
+      return PNG.sync.read(Buffer.from(imagem!.data, 'base64'));
+    };
+    expect(await ver('desenho')).toMatchObject({ width: 64, height: 96 });
+    expect((await ver()).height).toBe(112);
+    expect(app.selos.artes().expert).toBeNull();
+
+    const escolha = { tipo: 'expert', spriteId, recorteX: 3, recorteLado: 60 };
+    expect((await chamar(access_token, 'definir_capivara_selo', escolha)).erro).toBe(false);
+    const artes = JSON.parse((await chamar(access_token, 'ver_capivaras_selos')).texto);
+    expect(artes).toMatchObject({
+      projeto: null,
+      expert: { spriteId, ajustes: { recorteX: 3, recorteY: -4, recorteLado: 60, grandeX: 0 } },
+    });
+    expect(app.auditoria.listar(1).itens[0]).toMatchObject({
+      acao: 'Mudou a capivara do selo',
+      origem: 'mcp',
+    });
+  });
+
   it('acesso só de leitura não vê nem chama as ferramentas que alteram', async () => {
     const { conectar, chamar, ferramentas, app } = await preparar();
     const { access_token, scope } = await conectar(ORG, 'ler');
@@ -415,7 +448,7 @@ describe('ferramentas', () => {
     expect(nomes).toContain('listar_membros');
     expect(nomes).toContain('listar_niveis');
     expect(
-      nomes.filter((n) => /^(salvar|criar|editar|excluir|agir|bloquear|publicar)/.test(n)),
+      nomes.filter((n) => /^(salvar|criar|editar|excluir|agir|bloquear|publicar|definir)/.test(n)),
     ).toEqual([]);
     const r = await chamar(access_token, 'salvar_configuracoes', app.configuracoes.obter());
     expect(r.erro).toBe(true);

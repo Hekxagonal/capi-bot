@@ -18,6 +18,9 @@ export const useSelos = () =>
 export const useArtesDosSelos = () =>
   useQuery({ queryKey: ['selos', 'artes'], queryFn: () => pedir<ArtesSelo>('/api/selos/artes') });
 
+/** The sprite in the size it has in the seals. */
+export const desenhoDoSelo = (spriteId: number) => `/api/selos/desenhos/${spriteId}`;
+
 export const usePreviaDaArte = (
   tipo: TipoSelo,
   dados: DadosArteSelo | null,
@@ -60,7 +63,9 @@ export const useSalvarSelo = (id: number | null) =>
       id === null
         ? pedir<Selo>('/api/selos', 'POST', dados)
         : pedir<Selo>(`/api/selos/${id}`, 'PUT', dados),
-    id === null ? 'Selo registrado. Baixe as imagens na lista.' : 'Selo salvo.',
+    id === null
+      ? 'Selo registrado. Abra a página dele para copiar o código do README.'
+      : 'Selo salvo.',
   );
 
 export const useExcluirSelo = () =>

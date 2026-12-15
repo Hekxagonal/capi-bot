@@ -5,7 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import secureSession from '@fastify/secure-session';
 import estaticos from '@fastify/static';
-import { DESCRICAO_DO_BLOG, tituloDaPrevia } from '@cbb/shared';
+import { DESCRICAO_DO_BLOG, DESCRICAO_DOS_SELOS, FRASES_SELO, tituloDaPrevia } from '@cbb/shared';
 import fastify, { LogController, type FastifyBaseLogger, type FastifyError } from 'fastify';
 import { ZodError, z } from 'zod';
 import type { Aplicacao } from '../app';
@@ -18,7 +18,7 @@ import { protegerRotas } from './guarda';
 import { registrarLogin } from './login';
 import { registrarMcp } from './mcp';
 import { registrarOAuth } from './oauth';
-import { comPrevia } from './previa';
+import { comPrevia, type Previa } from './previa';
 import { registrarRotas } from './rotas';
 
 const SETE_DIAS = 7 * 24 * 3600;
@@ -77,32 +77,61 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     );
     const pagina = readFileSync(join(painel, 'index.html'), 'utf8');
     const site = env.SITE_URL ?? env.PUBLIC_URL;
+    /** What shows when someone shares the address. The images change address with the data. */
+    const previaDe = (caminho: string): Previa => {
+      const geral = {
+        tipo: 'website' as const,
+        imagem: `${site}/api/publico/previa.png?v=${app.previas.versaoGeral()}`,
+      };
+      const slug = /^\/blog\/([a-z0-9-]+)\/?$/.exec(caminho)?.[1];
+      const post = slug && app.blog.detalhar(slug);
+      if (post) {
+        return {
+          tipo: 'article',
+          titulo: tituloDaPrevia(post.titulo),
+          descricao: post.resumo || DESCRICAO_DO_BLOG,
+          url: `${site}/blog/${post.slug}`,
+          imagem: `${site}/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`,
+        };
+      }
+      const codigo = /^\/selo\/(\w+)\/?$/.exec(caminho)?.[1];
+      const selo = codigo && app.selos.publico(codigo);
+      if (selo) {
+        return {
+          tipo: 'website',
+          titulo: tituloDaPrevia('Este selo é oficial!'),
+          descricao: `${selo.nome} ${FRASES_SELO[selo.tipo]} Claude Builders Brasil.`,
+          url: selo.pagina,
+          imagem: `${selo.imagens.grande.url}?v=${Date.parse(selo.atualizadoEm)}`,
+        };
+      }
+      if (/^\/selos\/?$/.test(caminho)) {
+        return {
+          ...geral,
+          titulo: tituloDaPrevia('Selos oficiais'),
+          descricao: DESCRICAO_DOS_SELOS,
+          url: `${site}/selos`,
+        };
+      }
+      const noBlog = /^\/blog(\/|$)/.test(caminho);
+      return {
+        ...geral,
+        titulo: tituloDaPrevia(noBlog ? 'Blog' : 'Capi'),
+        descricao: noBlog
+          ? DESCRICAO_DO_BLOG
+          : 'Links da Capi, o bot da comunidade Claude Builders Brasil.',
+        url: `${site}${noBlog ? '/blog' : '/'}`,
+      };
+    };
     // Any other address is the public page or a dashboard page, resolved in the browser.
     servidor.get('/*', publico, (req, reply) => {
       if (/^\/(api|auth|oauth|mcp|\.well-known)(\/|$)/.test(req.url)) return reply.callNotFound();
       if (/^\/painel(\/|\?|$)/.test(req.url)) return reply.sendFile('index.html');
       const [caminho = '/'] = req.url.split('?');
-      const slug = /^\/blog\/([a-z0-9-]+)\/?$/.exec(caminho)?.[1];
-      const post = slug ? app.blog.detalhar(slug) : null;
-      const noBlog = /^\/blog(\/|$)/.test(caminho);
-      const previa = comPrevia(pagina, {
-        tipo: post ? 'article' : 'website',
-        titulo: tituloDaPrevia(post?.titulo ?? (noBlog ? 'Blog' : 'Capi')),
-        descricao:
-          post?.resumo ||
-          (noBlog
-            ? DESCRICAO_DO_BLOG
-            : 'Links da Capi, o bot da comunidade Claude Builders Brasil.'),
-        url: `${site}${post ? `/blog/${post.slug}` : noBlog ? '/blog' : '/'}`,
-        // The images are drawn from the data; the address changes when the data does.
-        imagem: post
-          ? `${site}/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`
-          : `${site}/api/publico/previa.png?v=${app.previas.versaoGeral()}`,
-      });
       return reply
         .type('text/html; charset=utf-8')
         .header('Cache-Control', 'no-cache')
-        .send(previa);
+        .send(comPrevia(pagina, previaDe(caminho)));
     });
   }
   return servidor;

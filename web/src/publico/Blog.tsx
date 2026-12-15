@@ -3,33 +3,11 @@ import type { PaginaPosts, Post, ResumoPost, TagComContagem } from '@cbb/shared'
 import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { ler, useDados } from './dados';
 import { Fundo } from './Fundo';
 
 const TITULO = 'Blog · Claude Builders Brasil';
 const POR_PAGINA = 10;
-
-/** Null when the server says the thing does not exist. */
-async function ler<T>(url: string): Promise<T | null> {
-  const resposta = await fetch(url);
-  if (resposta.status === 404) return null;
-  if (!resposta.ok) throw new Error(`O servidor respondeu ${resposta.status}`);
-  return (await resposta.json()) as T;
-}
-
-function useDados<T>(url: string) {
-  const [estado, setEstado] = useState<{ dados?: T | null; erro?: boolean }>({});
-  useEffect(() => {
-    let vivo = true;
-    ler<T>(url).then(
-      (dados) => vivo && setEstado({ dados }),
-      () => vivo && setEstado({ erro: true }),
-    );
-    return () => {
-      vivo = false;
-    };
-  }, [url]);
-  return estado;
-}
 
 // Images are saved with the dashboard's address. Here they come from this same site.
 const local = (url: string) => url.replace(/^https?:\/\/[^/]+(?=\/api\/publico\/imagens\/)/, '');
