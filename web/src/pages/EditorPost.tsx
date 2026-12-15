@@ -14,7 +14,12 @@ import {
   type DadosPost,
   type Post,
 } from '@cbb/shared';
-import MDEditor, { commands, insertTextAtPosition, type ICommand } from '@uiw/react-md-editor';
+import MDEditor, {
+  commands,
+  insertTextAtPosition,
+  type ICommand,
+  type TextAreaTextApi,
+} from '@uiw/react-md-editor';
 import {
   Alert,
   App,
@@ -38,7 +43,7 @@ import {
   Typography,
 } from 'antd';
 import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
-import { LuArrowLeft, LuFileUp, LuImagePlus } from 'react-icons/lu';
+import { LuArrowLeft, LuFileUp, LuImagePlus, LuSquareTerminal } from 'react-icons/lu';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   enviarImagem,
@@ -58,6 +63,7 @@ import { TextoDoArtigo } from '../publico/TextoDoArtigo';
 import { regra } from '../regra';
 import { corDoStatus } from '../status';
 import { useTema } from '../tema';
+import { EscolhaDoPrompt } from './EscolhaDoPrompt';
 import { EscolhaDoSprite } from './EscolhaDoSprite';
 
 const ACEITAS = Object.keys(TIPOS_IMAGEM).join(',');
@@ -120,6 +126,19 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
   const { escuro } = useTema();
   const { enviar, enviando } = useEnvioDeImagens();
 
+  const [citando, setCitando] = useState(false);
+  const areaDeTexto = useRef<TextAreaTextApi>(null);
+
+  const comandoPrompt: ICommand = {
+    name: 'prompt',
+    keyCommand: 'prompt',
+    icon: <LuSquareTerminal size={12} />,
+    buttonProps: { 'aria-label': 'Citar um prompt', title: 'Citar um prompt' },
+    execute: (_estado, api) => {
+      areaDeTexto.current = api;
+      setCitando(true);
+    },
+  };
   const comandoImagem: ICommand = {
     name: 'image',
     keyCommand: 'image',
@@ -133,7 +152,7 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
   };
   const barra = commands
     .getCommands()
-    .map((c) => (c.name === 'image' ? comandoImagem : c))
+    .flatMap((c) => (c.name === 'image' ? [comandoImagem, comandoPrompt] : [c]))
     .filter((c) => c.name !== 'comment');
 
   async function colar(arquivos: File[], area: HTMLTextAreaElement) {
@@ -176,6 +195,12 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
             void colar(imagens, e.currentTarget);
           },
         }}
+      />
+      <EscolhaDoPrompt
+        aberto={citando}
+        aoFechar={() => setCitando(false)}
+        // Blank lines around, so the citation never sticks to the paragraph at the cursor.
+        aoInserir={(md) => areaDeTexto.current?.replaceSelection(`\n\n${md}\n\n`)}
       />
       <Typography.Text type="secondary">
         {enviando

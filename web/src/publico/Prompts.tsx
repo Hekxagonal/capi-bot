@@ -1,8 +1,8 @@
 import './blog.css';
 import './prompts.css';
-import { semAcento, type Prompt, type ResumoPrompt, type TagPost } from '@cbb/shared';
+import { semAcento, type PromptPublico, type ResumoPrompt, type TagPost } from '@cbb/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useCopiar } from './copiar';
+import { CopiarPrompt } from './CopiarPrompt';
 import { useDados } from './dados';
 import { Fundo } from './Fundo';
 
@@ -117,25 +117,16 @@ function Lista() {
 
 function Texto({ texto }: { texto: string }) {
   const bloco = useRef<HTMLPreElement>(null);
-  const { copiado, copiar } = useCopiar(() => {
-    if (bloco.current) window.getSelection()?.selectAllChildren(bloco.current);
-  });
   return (
     <div className="prompts-texto">
-      <button
-        type="button"
-        className="prompts-copiar pixel-caixa"
-        onClick={() => void copiar(texto)}
-      >
-        <span aria-live="polite">{copiado ? 'Copiado!' : 'Copiar prompt'}</span>
-      </button>
+      <CopiarPrompt texto={texto} bloco={bloco} />
       <pre ref={bloco}>{texto}</pre>
     </div>
   );
 }
 
 function Detalhe({ slug }: { slug: string }) {
-  const { dados: prompt, erro } = useDados<Prompt>(
+  const { dados: prompt, erro } = useDados<PromptPublico>(
     `/api/publico/prompts/${encodeURIComponent(slug)}`,
   );
 
@@ -160,6 +151,18 @@ function Detalhe({ slug }: { slug: string }) {
         <p className="blog-autor">Por {prompt.autor.nome}</p>
         <Tags tags={prompt.tags} />
         <Texto texto={prompt.texto} />
+        {prompt.artigos.length > 0 && (
+          <section className="prompts-artigos">
+            <h2>Citado no blog</h2>
+            <ul>
+              {prompt.artigos.map((a) => (
+                <li key={a.slug}>
+                  <a href={`/blog/${a.slug}`}>{a.titulo}</a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </article>
   );

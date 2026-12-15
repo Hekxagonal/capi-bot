@@ -206,7 +206,7 @@ function Formulario({ prompt }: { prompt: Prompt | null }) {
             <Form.Item
               name="slug"
               label="Endereço (slug)"
-              extra="Vazio: feito a partir do título. Mudar o slug quebra links antigos."
+              extra="Vazio: feito a partir do título. Mudar o slug quebra links antigos e as citações em artigos."
               rules={[regra(slugSchema, { opcional: true })]}
             >
               <Input placeholder={slugificar(titulo) || 'meu-prompt'} maxLength={120} />

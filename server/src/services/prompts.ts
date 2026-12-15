@@ -1,13 +1,15 @@
 import {
+  promptsCitados,
   slugificar,
   type DadosPrompt,
   type Prompt,
+  type PromptPublico,
   type ResumoPrompt,
   type StatusPost,
 } from '@cbb/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, like } from 'drizzle-orm';
 import type { Banco } from '../db';
-import { prompts } from '../db/schema';
+import { posts, prompts } from '../db/schema';
 import type { Auditoria, Autor } from './auditoria';
 import { ErroDeUso } from './erro';
 
@@ -120,6 +122,17 @@ export function criarPrompts({ db, auditoria, agora = () => new Date() }: Depend
     return obter(id);
   }
 
+  function artigosQueCitam(slug: string): PromptPublico['artigos'] {
+    return db
+      .select({ titulo: posts.titulo, slug: posts.slug, conteudo: posts.conteudo })
+      .from(posts)
+      .where(and(eq(posts.status, 'publicado'), like(posts.conteudo, `%prompt:${slug}%`)))
+      .orderBy(desc(posts.publicadoEm), desc(posts.id))
+      .all()
+      .filter((post) => promptsCitados(post.conteudo).includes(slug))
+      .map((post) => ({ titulo: post.titulo, slug: post.slug }));
+  }
+
   return {
     /** Without the texts. The public page gets only the published ones, newest first. */
     listar({ publico }: { publico: boolean }): ResumoPrompt[] {
@@ -143,13 +156,13 @@ export function criarPrompts({ db, auditoria, agora = () => new Date() }: Depend
     },
 
     /** A draft does not exist for the public page. */
-    detalhar(slug: string): Prompt | null {
+    detalhar(slug: string): PromptPublico | null {
       const linha = db
         .select()
         .from(prompts)
         .where(and(eq(prompts.slug, slug), eq(prompts.status, 'publicado')))
         .get();
-      return linha ? paraPrompt(linha) : null;
+      return linha ? { ...paraPrompt(linha), artigos: artigosQueCitam(linha.slug) } : null;
     },
 
     obter,

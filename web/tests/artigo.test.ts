@@ -1,6 +1,8 @@
+import { citarPrompt, promptsCitados } from '@cbb/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { comecoDoPrompt } from '../src/publico/CitacaoDePrompt';
 import { TextoDoArtigo } from '../src/publico/TextoDoArtigo';
 
 const html = (texto: string) =>
@@ -64,5 +66,37 @@ describe('HTML nos artigos', () => {
     expect(r).toContain('<td style="text-align:center">1</td>');
     expect(r).toContain('type="checkbox"');
     expect(r).toContain('<code class="language-ts">const a: Array&lt;string&gt; = [];</code>');
+  });
+});
+
+describe('prompts citados nos artigos', () => {
+  it('a citação vira um terminal com o trecho, e o código comum continua código', () => {
+    const r = html('Veja:\n\n```prompt:revisor\nVocê é <b>um</b> revisor.\n```\n\nFim.');
+    expect(r).toContain('class="terminal"');
+    expect(r).toContain('Você é &lt;b&gt;um&lt;/b&gt; revisor.');
+    expect(r).not.toContain('<pre>');
+    for (const outro of ['```ts\n1\n```', '```prompt:../x\n1\n```', '```prompt\n1\n```']) {
+      expect(html(outro)).toContain('<pre>');
+    }
+  });
+
+  it('acha os prompts citados, menos os de exemplos dentro de outro bloco', () => {
+    const texto = [
+      citarPrompt('primeiro'),
+      citarPrompt('com-codigo', 'Use:\n```ts\n1\n```'),
+      '````markdown\n```prompt:exemplo\n```\n````',
+      '> ~~~prompt:citado\n> ~~~',
+      'prompt:solto e `prompt:no-codigo`',
+      citarPrompt('primeiro'),
+    ].join('\n\n');
+    expect(promptsCitados(texto)).toEqual(['primeiro', 'com-codigo', 'citado']);
+    expect(html(citarPrompt('com-codigo', 'Use:\n```ts\n1\n```'))).toContain('```ts');
+  });
+
+  it('mostra só o começo de um prompt longo, sem cortar palavras', () => {
+    expect(comecoDoPrompt('a\nb\nc\nd\ne\nf\ng')).toBe('a\nb\nc\nd\ne\nf');
+    const comeco = comecoDoPrompt('palavra '.repeat(100));
+    expect(comeco.length).toBeLessThanOrEqual(320);
+    expect(comeco).toMatch(/palavra$/);
   });
 });

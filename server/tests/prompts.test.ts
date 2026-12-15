@@ -1,4 +1,10 @@
-import type { DadosPrompt, Prompt, ResumoPrompt } from '@cbb/shared';
+import {
+  citarPrompt,
+  type DadosPrompt,
+  type Prompt,
+  type PromptPublico,
+  type ResumoPrompt,
+} from '@cbb/shared';
 import { existsSync } from 'node:fs';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
@@ -81,6 +87,29 @@ describe('biblioteca pública de prompts', () => {
     app.prompts.despublicar(id, autor);
     expect((await pedir('GET', `/api/publico/prompts/${slug}`)).statusCode).toBe(404);
     expect(app.prompts.publicar(id, autor).publicadoEm).toBe(publicadoEm);
+  });
+});
+
+describe('artigos que citam um prompt', () => {
+  it('a página do prompt mostra só os publicados que citam esse prompt', async () => {
+    const { app, pedir, publicado } = await preparar();
+    const { slug } = publicado();
+    const artigo = (titulo: string, conteudo: string) =>
+      app.blog.criar({ titulo, slug: '', resumo: '', conteudo, tags: [], capaId: null }, autor);
+    for (const [titulo, conteudo] of [
+      ['Cita', citarPrompt(slug)],
+      ['Cita com trecho', citarPrompt(slug, 'Seja direto.')],
+      ['Cita outro de nome parecido', citarPrompt(`${slug}-dois`)],
+      ['Só fala dele', `O prompt:${slug} é bom.`],
+    ] as const) {
+      app.blog.publicar(artigo(titulo, conteudo).id, autor);
+    }
+    artigo('Rascunho secreto', citarPrompt(slug));
+    const { artigos } = (await pedir('GET', `/api/publico/prompts/${slug}`)).json<PromptPublico>();
+    expect(artigos).toEqual([
+      { titulo: 'Cita com trecho', slug: 'cita-com-trecho' },
+      { titulo: 'Cita', slug: 'cita' },
+    ]);
   });
 });
 
