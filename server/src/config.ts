@@ -33,6 +33,7 @@ export const CARGOS_AUTOMATICOS = [
   'CARGO_INICIANTE_ID',
   'CARGO_INTERMEDIARIO_ID',
   'CARGO_AVANCADO_ID',
+  'CARGO_EXPERT_ID',
 ] as const;
 
 const ambienteSchema = basicoSchema
@@ -56,6 +57,8 @@ const ambienteSchema = basicoSchema
     CARGO_INICIANTE_ID: id,
     CARGO_INTERMEDIARIO_ID: id,
     CARGO_AVANCADO_ID: id,
+    /** Given to who has an expert seal. Same rule as Membro. */
+    CARGO_EXPERT_ID: id,
     CANAL_PERGUNTAS_ID: id,
     CANAL_BOAS_VINDAS_ID: id,
     CANAL_AGENDA_ID: id,

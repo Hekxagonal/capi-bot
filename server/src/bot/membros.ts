@@ -25,15 +25,24 @@ export interface Pessoa {
   nome: string;
 }
 
+/** Someone found by the user name. */
+export interface Encontrado extends Pessoa {
+  cargos: string[];
+  /** Still has to accept the rules of the server. */
+  pendente: boolean;
+}
+
 /** Discord actions for the automatic roles. The bridge refuses any role outside its fixed lists. */
 export interface MembrosDiscord {
   lerCargo: (cargoId: string) => Promise<CargoLido | null>;
   /** False when the person already left the server. */
   darCargo: (usuarioId: string, cargoId: string, motivo: string) => Promise<boolean>;
-  /** Only the level roles can be taken away. Membro never is. */
+  /** Only the level and expert roles can be taken away. Membro never is. */
   tirarCargo: (usuarioId: string, cargoId: string, motivo: string) => Promise<boolean>;
   /** People who passed the rules screening and still lack the role. Bots are left out. */
   semCargo: (cargoId: string) => Promise<Pessoa[]>;
+  /** By the exact user name, which is unique in Discord. Null when not in the server. */
+  procurar: (usuario: string) => Promise<Encontrado | null>;
 }
 
 /** Why the role cannot be given, or null when it grants nothing at all. */

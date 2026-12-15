@@ -13,6 +13,7 @@ cargos:
   - { nome: Organização,   cor: "#d97757", separado: true, permissoes: [Administrator] }
   - { nome: Moderação,     cor: "#5865f2", separado: true, permissoes: [ManageMessages, ManageThreads, ModerateMembers, ViewAuditLog] }
   - { nome: Palestrante,   cor: "#57f287", permissoes: [] }
+  - { nome: Expert da comunidade, cor: "#6fb0dc", separado: true, permissoes: [] }   # dado a quem tem selo de expert
   - { nome: Builder,       cor: "#fee75c", separado: true, permissoes: [] }
   - { nome: Avançado,      permissoes: [] }
   - { nome: Intermediário, permissoes: [] }

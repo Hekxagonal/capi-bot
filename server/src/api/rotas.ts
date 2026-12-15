@@ -173,5 +173,5 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
 
   registrarRotasBlog(servidor, blog, previas, env, { ver, editar });
   registrarRotasSprites(servidor, sprites, { ver, editar });
-  registrarRotasSelos(servidor, selos, { ver, editar });
+  registrarRotasSelos(servidor, selos, app.cargoDeExpert, { ver, editar });
 }

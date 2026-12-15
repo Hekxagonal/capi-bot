@@ -239,6 +239,8 @@ export function criarSelos({
       .get();
 
   return {
+    obter,
+
     artes: (): ArtesSelo => {
       const de = (tipo: TipoSelo) => {
         const linha = ultimaArte(tipo);

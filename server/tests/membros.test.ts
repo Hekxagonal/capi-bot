@@ -28,6 +28,7 @@ function preparar(pessoasSemCargo: Pessoa[] = []) {
     darCargo: vi.fn(async (_usuarioId: string, _cargoId: string, _motivo: string) => true),
     tirarCargo: vi.fn(async () => true),
     semCargo: vi.fn(async () => pessoasSemCargo),
+    procurar: vi.fn(async () => null),
   };
   const avisar = vi.fn();
   const db = abrirBanco(':memory:');

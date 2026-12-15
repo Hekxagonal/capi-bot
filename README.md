@@ -152,7 +152,7 @@ O bot nunca dá permissão com esse cargo. Antes de cada uso, ele confere no Dis
 - não libera nada em nenhum canal;
 - não é de uma integração.
 
-Se alguma dessas condições falhar, o bot não dá o cargo e avisa em #logs-do-bot, no máximo uma vez por hora. O bot também não inicia se `CARGO_MEMBRO_ID` for o cargo da Organização, o da Moderação ou o @everyone. O cargo do bot precisa ficar acima de Membro e dos cargos de nível.
+Se alguma dessas condições falhar, o bot não dá o cargo e avisa em #logs-do-bot, no máximo uma vez por hora. O bot também não inicia se `CARGO_MEMBRO_ID` for o cargo da Organização, o da Moderação ou o @everyone. O cargo do bot precisa ficar acima de Membro, dos cargos de nível e de Expert da comunidade.
 
 Para quem entrou antes dessa funcionalidade, ou enquanto o bot estava fora do ar, use `/membros sincronizar`. O bot dá o cargo em segundo plano e avisa em #logs-do-bot quando termina. Cada atribuição aparece no registro de auditoria do Discord, com o motivo "Cargo de entrada, dado pela Capi".
 
@@ -193,6 +193,14 @@ O repositório não traz nenhum desenho da capivara. Eles são enviados na pági
 
 Na primeira vez, envie um sprite e clique em **Usar como padrão**. Ele aparece na página de links, na imagem de compartilhamento do site e nos artigos do blog que não escolheram outro. Sem sprite padrão, tudo funciona, só que sem capivara. O cenário e as letras são desenhados por código, em [`server/src/previa/`](server/src/previa/desenho.ts).
 
+## Cargo Expert da comunidade
+
+Ao registrar ou editar um selo de expert no painel, o bot dá o cargo **Expert da comunidade** à pessoa do campo Discord. Ele procura pelo nome de usuário exato, e não pelo apelido. O painel avisa quando o cargo não foi dado: a pessoa não está no servidor, ainda não aceitou as regras ou o selo só tem um convite.
+
+- Para dar o cargo a quem já tinha selo, ou a quem saiu e voltou ao servidor, abra o selo em **Editar** e salve, mesmo sem mudar nada.
+- Excluir o selo, ou trocar o Discord dele, tira o cargo da pessoa anterior, a não ser que ela tenha outro selo de expert.
+- O cargo segue a mesma trava do cargo Membro: o bot só o dá enquanto ele não tiver nenhuma permissão. Cada mudança fica na Auditoria.
+
 ## Selos
 
 A página **Selos** do painel gera os selos da comunidade em PNG, em dois tipos: **Projeto** e **Expert**. O cenário de cada tipo é fixo, e só os textos mudam: nome, GitHub e, no selo de expert, Discord e LinkedIn. O link é obrigatório, para um selo não servir a outro projeto ou pessoa de mesmo nome: GitHub no selo de projeto; pelo menos um dos três no de expert, que aparecem como `@usuario`.
@@ -206,6 +214,7 @@ Na primeira vez, clique em **Capivara dos selos**, escolha um sprite para cada t
 - O selo e as páginas `/selo` e `/selos` também existem em inglês, para quem chega de um README de fora. A página abre em português nos navegadores em português e em inglês nos outros. Os botões no topo, ou `?lang=pt` e `?lang=en`, trocam o idioma, e o HTML copiado leva a imagem no idioma da página. Todo selo já tem as duas versões, e as duas passam na verificação. O resto da Capi é só em português.
 - O endereço da página e o da imagem não mudam quando o selo é editado: a imagem nos READMEs se atualiza sozinha depois que as cópias guardadas no caminho vencem (1 hora na Capi; o GitHub pode demorar mais). Excluir o selo tira os dois do ar.
 - A página pública `/selos` lista os selos registrados, do mais novo ao mais antigo, com uma busca para conferir se um selo é verdadeiro: pelo nome, pelo usuário no GitHub, no Discord ou no LinkedIn, ou colando o link do selo, da imagem ou de uma dessas redes.
+- Registrar ou editar um selo de expert dá o cargo **Expert da comunidade** no Discord à pessoa do campo Discord ([detalhes](#cargo-expert-da-comunidade)).
 - **Verificar selo** compara um PNG, pixel a pixel, com os selos registrados. Print, cópia redimensionada ou convertida para outro formato não passa: peça o arquivo original ou procure o nome na lista.
 - Editar ou excluir um selo faz as imagens antigas dele deixarem de ser autênticas.
 
@@ -245,6 +254,7 @@ Os segredos e os IDs são obrigatórios. O bot não inicia sem eles e diz o que 
 | `CARGO_ORGANIZACAO_ID`, `CARGO_MODERACAO_ID`                                           | Cargos que definem o acesso                                            |
 | `CARGO_MEMBRO_ID`                                                                      | Cargo dado a quem entra. Precisa ficar sem nenhuma permissão           |
 | `CARGO_INICIANTE_ID`, `CARGO_INTERMEDIARIO_ID`, `CARGO_AVANCADO_ID`                    | Cargos de nível. Também precisam ficar sem nenhuma permissão           |
+| `CARGO_EXPERT_ID`                                                                      | Cargo de quem tem selo de expert. Também sem nenhuma permissão         |
 | `CANAL_PERGUNTAS_ID`, `CANAL_BOAS_VINDAS_ID`, `CANAL_AGENDA_ID`, `CANAL_LOGS_ID`       | Canais de texto em que o bot atua                                      |
 | `CANAL_PALCO_ID`, `CANAL_SALA_DE_CODIGO_ID`                                            | Canais dos eventos                                                     |
 

@@ -36,6 +36,7 @@ function preparar() {
     darCargo: vi.fn(async (_usuarioId: string, _cargoId: string, _motivo: string) => true),
     tirarCargo: vi.fn(async (_usuarioId: string, _cargoId: string, _motivo: string) => true),
     semCargo: vi.fn(async () => []),
+    procurar: vi.fn(async () => null),
   };
   const avisar = vi.fn();
   const trava = criarTravaDeCargos({ lerCargo: discord.lerCargo, avisar });

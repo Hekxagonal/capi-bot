@@ -228,6 +228,17 @@ export interface Selo extends DadosSelo {
   arteAtual: boolean;
 }
 
+/**
+ * What happened to the Discord role of the person in an expert seal. "fora": not in the server;
+ * "pendente": has not accepted the rules yet; "sem_usuario": the seal has no user name.
+ */
+export type CargoDoSelo = 'dado' | 'fora' | 'pendente' | 'sem_usuario' | 'falha';
+
+export interface SeloSalvo extends Selo {
+  /** Null in a project seal. */
+  cargo: CargoDoSelo | null;
+}
+
 /** What anyone can see of a seal, to use it in a README. The images are the Portuguese ones. */
 export interface SeloPublico extends DadosSelo {
   atualizadoEm: string;

@@ -14,6 +14,7 @@ import {
   TAMANHOS_SELO,
   TIPOS_SELO,
   type ArteSelo,
+  type CargoDoSelo,
   type DadosArteSelo,
   type DadosSelo,
   type Selo,
@@ -23,6 +24,7 @@ import {
 } from '@cbb/shared';
 import {
   Alert,
+  App,
   Button,
   Card,
   Dropdown,
@@ -294,6 +296,19 @@ function paraPrevia({ tipo, nome, github, discord, linkedin }: Campos): DadosSel
   });
 }
 
+const CARGO = 'Expert da comunidade';
+/** Why the person did not get the role, and what to do about it. */
+const SEM_CARGO: Record<Exclude<CargoDoSelo, 'dado'>, (discord: string) => string> = {
+  fora: (discord) =>
+    `@${discord} não está no servidor do Discord. Confira o nome de usuário ou, quando a pessoa entrar, edite o selo e salve de novo.`,
+  pendente: (discord) =>
+    `@${discord} ainda não aceitou as regras do servidor. Depois que aceitar, edite o selo e salve de novo.`,
+  sem_usuario: () =>
+    'O selo não tem o nome de usuário do Discord. Edite o selo, preencha esse campo e salve.',
+  falha: () =>
+    'O Discord recusou ou não respondeu. O motivo está em #logs-do-bot. Depois de resolver, edite o selo e salve de novo.',
+};
+
 interface PropsFormulario {
   selo: Selo | null;
   /** Types that already have a capybara. */
@@ -304,6 +319,7 @@ interface PropsFormulario {
 /** The art of each type is fixed. Only the texts can be changed. */
 function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
   const [form] = Form.useForm<Campos>();
+  const { message, modal } = App.useApp();
   const salvar = useSalvarSelo(selo?.id ?? null);
   const [campos, setCampos] = useState<Campos>(
     selo ? { ...selo, discord: discordComArroba(selo.discord) } : { tipo: prontos[0] ?? 'projeto' },
@@ -330,7 +346,16 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
         onValuesChange={(_, todos) => setCampos({ ...todos, tipo: todos.tipo ?? campos.tipo })}
         onFinish={(valores) =>
           salvar.mutate(seloSchema.parse({ ...valores, tipo: campos.tipo }), {
-            onSuccess: aoFechar,
+            onSuccess: ({ cargo, discord }) => {
+              if (cargo === 'dado') void message.success(`@${discord} tem o cargo ${CARGO}.`);
+              else if (cargo) {
+                modal.warning({
+                  title: 'O selo foi salvo, mas o cargo não foi dado',
+                  content: SEM_CARGO[cargo](discord),
+                });
+              }
+              aoFechar();
+            },
           })
         }
       >
@@ -382,6 +407,7 @@ function Formulario({ selo, prontos, aoFechar }: PropsFormulario) {
               <Form.Item
                 name="discord"
                 label="Discord"
+                extra={`O nome de usuário dá o cargo ${CARGO} ao salvar.`}
                 rules={[regra(discordSeloSchema, { opcional: true })]}
                 style={{ flex: '1 1 260px' }}
               >
@@ -647,7 +673,7 @@ export default function Selos() {
                       </Button>
                       <Popconfirm
                         title={`Excluir o selo de ${selo.nome}?`}
-                        description="A página dele e a imagem nos READMEs param de funcionar, e as imagens já baixadas deixam de ser autênticas."
+                        description="A página dele e a imagem nos READMEs param de funcionar, e as imagens já baixadas deixam de ser autênticas. Um expert também perde o cargo no Discord."
                         okText="Excluir"
                         okButtonProps={{ danger: true }}
                         onConfirm={() => excluir.mutateAsync(selo.id).catch(() => {})}

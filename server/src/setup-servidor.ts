@@ -21,6 +21,7 @@ const IDS_DO_ENV = {
   CARGO_INICIANTE_ID: 'Iniciante',
   CARGO_INTERMEDIARIO_ID: 'Intermediário',
   CARGO_AVANCADO_ID: 'Avançado',
+  CARGO_EXPERT_ID: 'Expert da comunidade',
   CANAL_PERGUNTAS_ID: 'pergunte-ao-bot',
   CANAL_BOAS_VINDAS_ID: 'boas-vindas',
   CANAL_AGENDA_ID: 'agenda',

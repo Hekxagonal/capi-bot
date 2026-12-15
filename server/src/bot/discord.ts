@@ -139,8 +139,8 @@ export function criarPonteDiscord(
 
   /** The only roles the bot touches on its own. Anything else is refused before reaching Discord. */
   const niveis = [env.CARGO_INICIANTE_ID, env.CARGO_INTERMEDIARIO_ID, env.CARGO_AVANCADO_ID];
-  const podeDar = new Set([env.CARGO_MEMBRO_ID, ...niveis]);
-  const podeTirar = new Set(niveis);
+  const podeDar = new Set([env.CARGO_MEMBRO_ID, env.CARGO_EXPERT_ID, ...niveis]);
+  const podeTirar = new Set([env.CARGO_EXPERT_ID, ...niveis]);
   function soDeEntrada(cargoId: string, lista = podeDar) {
     if (!lista.has(cargoId))
       throw new Error(`Cargo ${cargoId} fora da lista de cargos automáticos`);
@@ -207,6 +207,18 @@ export function criarPonteDiscord(
       return [...todos.values()]
         .filter((m) => !m.user.bot && !m.pending && !m.roles.cache.has(cargoId))
         .map((m) => ({ id: m.id, nome: m.displayName }));
+    },
+    async procurar(usuario) {
+      // Discord returns everyone whose user name or nickname starts with the text.
+      const achados = await (await guild()).members.search({ query: usuario, limit: 1000 });
+      const membro = achados.find((m) => !m.user.bot && m.user.username === usuario);
+      if (!membro) return null;
+      return {
+        id: membro.id,
+        nome: membro.displayName,
+        cargos: [...membro.roles.cache.keys()],
+        pendente: membro.pending,
+      };
     },
   };
 

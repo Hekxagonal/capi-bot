@@ -6,10 +6,12 @@ import {
   seloSchema,
   TAMANHOS_SELO,
   tipoSeloSchema,
+  type SeloSalvo,
   type TamanhoSelo,
 } from '@cbb/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { CargoDeExpert } from '../bot/expert';
 import { ErroDeUso } from '../services/erro';
 import type { Selos } from '../services/selos';
 import { autorDaSessao } from './guarda';
@@ -43,6 +45,7 @@ type Nivel = { config: { nivel: 'moderacao' | 'organizacao' } };
 export function registrarRotasSelos(
   servidor: FastifyInstance,
   selos: Selos,
+  cargoDeExpert: CargoDeExpert,
   { ver, editar }: { ver: Nivel; editar: Nivel },
 ) {
   const publico = { config: { nivel: 'publico' as const } };
@@ -104,14 +107,25 @@ export function registrarRotasSelos(
         ),
       ),
   );
-  servidor.post('/api/selos', editar, async (req) =>
-    selos.emitir(seloSchema.parse(req.body), autorDaSessao(req)),
-  );
-  servidor.put('/api/selos/:id', editar, async (req) =>
-    selos.editar(idSchema.parse(req.params).id, seloSchema.parse(req.body), autorDaSessao(req)),
-  );
+  servidor.post('/api/selos', editar, async (req): Promise<SeloSalvo> => {
+    const autor = autorDaSessao(req);
+    const selo = selos.emitir(seloSchema.parse(req.body), autor);
+    return { ...selo, cargo: await cargoDeExpert.aoMudar(null, selo, autor) };
+  });
+  servidor.put('/api/selos/:id', editar, async (req): Promise<SeloSalvo> => {
+    const { id } = idSchema.parse(req.params);
+    const autor = autorDaSessao(req);
+    const dados = seloSchema.parse(req.body);
+    const antes = selos.obter(id);
+    const selo = selos.editar(id, dados, autor);
+    return { ...selo, cargo: await cargoDeExpert.aoMudar(antes, selo, autor) };
+  });
   servidor.delete('/api/selos/:id', editar, async (req, reply) => {
-    selos.excluir(idSchema.parse(req.params).id, autorDaSessao(req));
+    const { id } = idSchema.parse(req.params);
+    const autor = autorDaSessao(req);
+    const antes = selos.obter(id);
+    selos.excluir(id, autor);
+    await cargoDeExpert.aoMudar(antes, null, autor);
     return reply.code(204).send();
   });
   /** The seal of what is in the form. Nothing is saved, so this image is not authentic yet. */

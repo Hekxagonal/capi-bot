@@ -4,6 +4,7 @@ import type {
   DadosArteSelo,
   DadosSelo,
   Selo,
+  SeloSalvo,
   TamanhoSelo,
   TipoSelo,
   VerificacaoSelo,
@@ -61,8 +62,8 @@ export const useSalvarSelo = (id: number | null) =>
   useAcao(
     (dados: DadosSelo) =>
       id === null
-        ? pedir<Selo>('/api/selos', 'POST', dados)
-        : pedir<Selo>(`/api/selos/${id}`, 'PUT', dados),
+        ? pedir<SeloSalvo>('/api/selos', 'POST', dados)
+        : pedir<SeloSalvo>(`/api/selos/${id}`, 'PUT', dados),
     id === null
       ? 'Selo registrado. Abra a página dele para copiar o código do README.'
       : 'Selo salvo.',

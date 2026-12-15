@@ -2,6 +2,7 @@ import { criarAutorizador } from './auth/autorizar';
 import { criarComandosDeAdministracao } from './bot/administracao';
 import type { Comando } from './bot/comandos';
 import { criarComandoEvento } from './bot/eventos';
+import { criarCargoDeExpert } from './bot/expert';
 import {
   criarCargoDeEntrada,
   criarComandoMembros,
@@ -79,6 +80,15 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     auditoria,
     logger,
   });
+  const cargoDeExpert = criarCargoDeExpert({
+    cargoId: env.CARGO_EXPERT_ID,
+    discord: ponte.membros,
+    trava,
+    auditoria,
+    avisar,
+    selos: selos.listar,
+    logger,
+  });
   const niveis = criarRegistroDeNiveis(db);
   const nivel = criarNivel({
     cargos: {
@@ -134,6 +144,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     eventos,
     moderacao,
     cargoDeEntrada,
+    cargoDeExpert,
     nivel,
     niveis,
     perguntas,

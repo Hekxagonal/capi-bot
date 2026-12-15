@@ -9,16 +9,19 @@ import {
   type ArtesSelo,
   type DadosSelo,
   type Selo,
+  type SeloSalvo,
   type TipoSelo,
 } from '@cbb/shared';
 import { pino } from 'pino';
 import { PNG } from 'pngjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarServidorWeb } from '../src/api/servidor';
 import { montarAplicacao } from '../src/app';
+import type { Encontrado, MembrosDiscord } from '../src/bot/membros';
 import { lerAmbiente } from '../src/config';
 import { abrirBanco } from '../src/db';
 import { LETRAS } from '../src/previa/fonte';
+import { ErroDeUso } from '../src/services/erro';
 import { desenharSelo } from '../src/selos/desenho';
 import { abrirSprite } from '../src/selos/reduzir';
 import { envValido, IDS } from './ambiente';
@@ -67,14 +70,26 @@ function alterar(dados: Buffer, mudar: (png: PNG) => void) {
 
 let cargos: Record<string, string[]>;
 
+const CARGO_EXPERT = envValido.CARGO_EXPERT_ID;
+/** People in the server, by user name. */
+let pessoas: Record<string, Encontrado>;
+const avisar = vi.fn();
+const discord = {
+  lerCargo: vi.fn<MembrosDiscord['lerCargo']>(),
+  darCargo: vi.fn<MembrosDiscord['darCargo']>(),
+  tirarCargo: vi.fn<MembrosDiscord['tirarCargo']>(),
+  semCargo: vi.fn<MembrosDiscord['semCargo']>(),
+  procurar: vi.fn<MembrosDiscord['procurar']>(),
+};
+
 async function preparar(extra: object = {}, tipos: TipoSelo[] = ['projeto', 'expert']) {
   const env = lerAmbiente({ ...envValido, ...extra });
   const app = montarAplicacao(env, abrirBanco(':memory:'), logger, {
     buscarCargos: async (id) => cargos[id] ?? null,
-    avisar: () => {},
+    avisar,
     agenda: {} as never,
     moderacao: {} as never,
-    membros: {} as never,
+    membros: discord,
   });
   const servidor = await criarServidorWeb(app, env, logger);
   const spriteId = app.sprites.salvar(sprite(), 'Capivara', autor).id;
@@ -102,6 +117,26 @@ async function preparar(extra: object = {}, tipos: TipoSelo[] = ['projeto', 'exp
 
 beforeEach(() => {
   cargos = { [ORG]: [IDS.organizacao], [MOD]: [IDS.moderacao] };
+  const pessoa = (id: string, nome: string) => ({ id, nome, cargos: [], pendente: false });
+  pessoas = { 'ze.silva': pessoa('7', 'Zé'), bia: pessoa('8', 'Bia') };
+  avisar.mockReset();
+  const achar = (id: string) => Object.values(pessoas).find((p) => p.id === id);
+  discord.lerCargo.mockReset().mockResolvedValue({
+    nome: 'Expert da comunidade',
+    permissoes: 0n,
+    gerenciado: false,
+    canaisQueLibera: [],
+  });
+  discord.procurar.mockReset().mockImplementation(async (usuario) => pessoas[usuario] ?? null);
+  discord.darCargo.mockReset().mockImplementation(async (id, cargoId) => {
+    achar(id)?.cargos.push(cargoId);
+    return true;
+  });
+  discord.tirarCargo.mockReset().mockImplementation(async (id, cargoId) => {
+    const dela = achar(id);
+    if (dela) dela.cargos = dela.cargos.filter((c) => c !== cargoId);
+    return true;
+  });
 });
 
 describe('textos do selo', () => {
@@ -246,7 +281,8 @@ describe('selos no painel', () => {
     const { app, pedir, verificar } = await preparar();
     const resposta = await pedir('POST', '/api/selos', { corpo: expert });
     expect(resposta.statusCode).toBe(200);
-    const selo = resposta.json<Selo>();
+    const { cargo, ...selo } = resposta.json<SeloSalvo>();
+    expect(cargo).toBe('dado');
     expect(selo).toMatchObject({ ...expert, autorNome: 'Ana' });
     expect((await pedir('GET', '/api/selos')).json()).toEqual([selo]);
     for (const tamanho of ['pequeno', 'grande']) {
@@ -257,7 +293,8 @@ describe('selos no painel', () => {
         expect((await verificar(imagem.rawPayload)).json()).toEqual({ selo });
       }
     }
-    expect(app.auditoria.listar(1).itens[0]).toMatchObject({
+    // The newest one is the role.
+    expect(app.auditoria.listar(1).itens[1]).toMatchObject({
       acao: 'Emitiu selo',
       alvo: 'Zé Silva',
     });
@@ -530,6 +567,125 @@ describe('capivara dos selos', () => {
     expect((await pedir('PUT', url, { quem: MOD, corpo })).statusCode).toBe(403);
     const previa = await pedir('POST', `${url}/previa?tamanho=grande`, { quem: MOD, corpo });
     expect(previa.statusCode).toBe(403);
+  });
+});
+
+describe('cargo de expert', () => {
+  const salvar = async (
+    { pedir }: Awaited<ReturnType<typeof preparar>>,
+    corpo: object = expert,
+    id?: number,
+  ) => {
+    const r = await pedir(id ? 'PUT' : 'POST', `/api/selos${id ? `/${id}` : ''}`, { corpo });
+    expect(r.statusCode).toBe(200);
+    return r.json<SeloSalvo>();
+  };
+
+  it('dá o cargo ao registrar o selo', async () => {
+    const teste = await preparar();
+    expect((await salvar(teste)).cargo).toBe('dado');
+    expect(discord.darCargo).toHaveBeenCalledExactlyOnceWith(
+      '7',
+      CARGO_EXPERT,
+      expect.stringContaining('Capi'),
+    );
+    expect(teste.app.auditoria.listar(1).itens[0]).toMatchObject({
+      acao: 'Deu o cargo de expert',
+      alvo: 'Zé',
+      autorId: ORG,
+    });
+  });
+
+  it('salvar sem mudar nada dá o cargo a quem já tinha selo, uma vez só', async () => {
+    const teste = await preparar();
+    const { id } = teste.app.selos.emitir(expert, autor);
+    expect(discord.darCargo).not.toHaveBeenCalled();
+    expect((await salvar(teste, expert, id)).cargo).toBe('dado');
+    expect((await salvar(teste, expert, id)).cargo).toBe('dado');
+    expect(discord.darCargo).toHaveBeenCalledOnce();
+  });
+
+  it('o selo de projeto não mexe em cargos', async () => {
+    const teste = await preparar();
+    const { id, cargo } = await salvar(teste, projeto);
+    expect(cargo).toBeNull();
+    await salvar(teste, { ...projeto, nome: 'Outro' }, id);
+    await teste.pedir('DELETE', `/api/selos/${id}`);
+    expect(discord.procurar).not.toHaveBeenCalled();
+  });
+
+  it('procura em minúsculas e diz por que não deu o cargo', async () => {
+    const teste = await preparar();
+    expect((await salvar(teste, { ...expert, discord: '@Bia' })).cargo).toBe('dado');
+    expect((await salvar(teste, { ...expert, discord: 'ninguem' })).cargo).toBe('fora');
+    for (const semUsuario of ['', 'discord.gg/abc']) {
+      const { cargo } = await salvar(teste, { ...expert, discord: semUsuario });
+      expect(cargo).toBe('sem_usuario');
+    }
+    pessoas['ze.silva']!.pendente = true;
+    expect((await salvar(teste)).cargo).toBe('pendente');
+    expect(discord.darCargo).toHaveBeenCalledOnce();
+  });
+
+  it('não dá um cargo que tenha permissões, e o selo continua salvo', async () => {
+    discord.lerCargo.mockResolvedValue({
+      nome: 'Expert da comunidade',
+      permissoes: 8n,
+      gerenciado: false,
+      canaisQueLibera: [],
+    });
+    const teste = await preparar();
+    expect((await salvar(teste)).cargo).toBe('falha');
+    expect(discord.darCargo).not.toHaveBeenCalled();
+    expect(avisar).toHaveBeenCalledWith(expect.stringContaining('tem permissões'));
+    expect(teste.app.selos.listar()).toHaveLength(1);
+  });
+
+  it.each([new ErroDeUso('o Discord recusou.'), new Error('fora do ar')])(
+    'uma falha do Discord não impede o selo: %s',
+    async (erro) => {
+      discord.darCargo.mockRejectedValue(erro);
+      const teste = await preparar();
+      expect((await salvar(teste)).cargo).toBe('falha');
+      expect(avisar).toHaveBeenCalledWith(expect.stringMatching(/^⚠️ Não dei/));
+      expect(teste.app.selos.listar()).toHaveLength(1);
+    },
+  );
+
+  it('trocar o Discord passa o cargo para a outra pessoa', async () => {
+    const teste = await preparar();
+    const { id } = await salvar(teste);
+    await salvar(teste, { ...expert, discord: 'bia' }, id);
+    expect(pessoas['ze.silva']!.cargos).toEqual([]);
+    expect(pessoas.bia!.cargos).toEqual([CARGO_EXPERT]);
+  });
+
+  it('excluir tira o cargo só quando era o último selo da pessoa', async () => {
+    const teste = await preparar();
+    const primeiro = await salvar(teste);
+    const segundo = await salvar(teste, { ...expert, nome: 'Zé da Silva' });
+    await teste.pedir('DELETE', `/api/selos/${primeiro.id}`);
+    expect(discord.tirarCargo).not.toHaveBeenCalled();
+    await teste.pedir('DELETE', `/api/selos/${segundo.id}`);
+    expect(discord.tirarCargo).toHaveBeenCalledExactlyOnceWith(
+      '7',
+      CARGO_EXPERT,
+      expect.any(String),
+    );
+  });
+
+  it('excluir funciona mesmo se o Discord falhar, e avisa', async () => {
+    const teste = await preparar();
+    const { id } = await salvar(teste);
+    discord.tirarCargo.mockRejectedValue(new Error('fora do ar'));
+    expect((await teste.pedir('DELETE', `/api/selos/${id}`)).statusCode).toBe(204);
+    expect(avisar).toHaveBeenCalledWith(expect.stringContaining('Não tirei o cargo'));
+  });
+
+  it('a Moderação não registra selo nem dá o cargo', async () => {
+    const { pedir } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
+    expect((await pedir('POST', '/api/selos', { quem: MOD, corpo: expert })).statusCode).toBe(403);
+    expect(discord.procurar).not.toHaveBeenCalled();
   });
 });
 
