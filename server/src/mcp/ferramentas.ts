@@ -372,7 +372,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
       titulo: 'Listar sprites',
       descricao:
         'Desenhos da capivara que a imagem de compartilhamento de um artigo pode usar, com o ' +
-        'tamanho e em quantos artigos cada um está. O id vai em spriteId de criar_post e editar_post.',
+        'tamanho, em quantos artigos cada um está e qual é o padrão. O id vai em spriteId de criar_post e editar_post.',
       entrada: {},
     },
     () => sprites.listar(),

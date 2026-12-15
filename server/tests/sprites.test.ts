@@ -256,3 +256,57 @@ describe('sprite e cor do fundo no artigo', () => {
     expect(app.previas.versao(base)).not.toBe(app.previas.versao({ ...base, spriteId: 1 }));
   });
 });
+
+describe('sprite padrão', () => {
+  const dados = { titulo: 'Título', resumo: '', spriteId: null, corFundo: '#123b36' };
+  const laranja = [217, 119, 87];
+
+  it('sem ele, as imagens saem sem capivara e a página de links não recebe nenhuma', async () => {
+    const { app, pedir } = await preparar();
+    app.sprites.salvar(png(), 'Feliz', autor);
+    expect(pixel(app.previas.gerar(dados), 960, 400)).not.toEqual(laranja);
+    expect((await pedir('GET', '/api/publico/capivara.png')).statusCode).toBe(404);
+    expect((await pedir('GET', '/api/publico/previa.png')).statusCode).toBe(200);
+  });
+
+  it('vale para os artigos sem sprite, a página de links e a imagem geral', async () => {
+    const { app, pedir } = await preparar();
+    const [versao, geral] = [app.previas.versao(dados), app.previas.versaoGeral()];
+    const { id } = app.sprites.salvar(png(), 'Feliz', autor);
+    const r = await pedir('PUT', `/api/sprites/${id}/padrao`, ORG);
+    expect(r.json()).toMatchObject({ id, padrao: true });
+
+    expect(pixel(app.previas.gerar(dados), 960, 400)).toEqual(laranja);
+    const capivara = await pedir('GET', '/api/publico/capivara.png');
+    expect(capivara.rawPayload.equals(png())).toBe(true);
+    const imagem = await pedir('GET', '/api/publico/previa.png');
+    expect(pixel(imagem.rawPayload, 960, 400)).toEqual(laranja);
+    // The addresses change, so apps fetch the images again.
+    expect(app.previas.versao(dados)).not.toBe(versao);
+    expect(app.previas.versaoGeral()).not.toBe(geral);
+  });
+
+  it('é um só, e excluir deixa sem nenhum', async () => {
+    const { app } = await preparar();
+    const primeiro = app.sprites.salvar(png(), 'Feliz', autor).id;
+    const segundo = app.sprites.salvar(png(10), 'Triste', autor).id;
+    app.sprites.definirPadrao(primeiro, autor);
+    app.sprites.definirPadrao(segundo, autor);
+    const padroes = app.sprites.listar().filter((s) => s.padrao);
+    expect(padroes.map((s) => s.id)).toEqual([segundo]);
+    expect(app.auditoria.listar(1).itens[0]).toMatchObject({
+      acao: 'Definiu o sprite padrão',
+      antes: { nome: 'Feliz' },
+      depois: { nome: 'Triste' },
+    });
+    app.sprites.excluir(segundo, autor);
+    expect(app.sprites.padrao()).toBeNull();
+  });
+
+  it('só a Organização define', async () => {
+    const { app, pedir } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
+    const { id } = app.sprites.salvar(png(), 'Feliz', autor);
+    expect((await pedir('PUT', `/api/sprites/${id}/padrao`, MOD)).statusCode).toBe(403);
+    expect((await pedir('PUT', '/api/sprites/999/padrao', ORG)).statusCode).toBe(400);
+  });
+});

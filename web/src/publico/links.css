@@ -29,16 +29,24 @@
   text-shadow: 2px 2px 0 #2b1a1c;
 }
 
+/* The size is fixed so nothing moves when the image arrives. */
 .links-mascote {
   width: 232px;
+  height: 269px;
   margin: 24px 0;
 }
 
 .links-mascote img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: contain;
   animation: links-pulo 0.9s steps(1) infinite;
+}
+
+/* Without the capybara between them. */
+.links-descricao + .links-grupos {
+  margin-top: 24px;
 }
 
 @keyframes links-pulo {

@@ -1,6 +1,5 @@
 import './links.css';
-import { useRef } from 'react';
-import capivara from '../assets/capi-energetico.png';
+import { useRef, useState } from 'react';
 import { Fundo } from './Fundo';
 
 // Icons are drawn on a small grid, one character for each pixel.
@@ -160,8 +159,10 @@ function Icone({ nome, cor }: { nome: keyof typeof ICONES; cor: string }) {
 
 export function Links() {
   const mascote = useRef<HTMLDivElement>(null);
+  // The default sprite of the dashboard. Without one, the page goes without the capybara.
+  const [semCapivara, setSemCapivara] = useState(false);
   return (
-    <Fundo className="links" luz={mascote}>
+    <Fundo className="links" luz={semCapivara ? undefined : mascote}>
       <main className="links-conteudo">
         <h1 className="links-titulo" data-calma>
           Capi
@@ -169,14 +170,15 @@ export function Links() {
         <p className="links-descricao" data-calma>
           O bot da Claude Builders Brasil
         </p>
-        <div className="links-mascote" ref={mascote} data-calma>
-          <img
-            src={capivara}
-            width={896}
-            height={1038}
-            alt="Capivara de boné laranja pulando com uma lata de energético"
-          />
-        </div>
+        {!semCapivara && (
+          <div className="links-mascote" ref={mascote} data-calma>
+            <img
+              src="/api/publico/capivara.png"
+              alt="Capi, a capivara da comunidade"
+              onError={() => setSemCapivara(true)}
+            />
+          </div>
+        )}
         <div className="links-grupos">
           {GRUPOS.map((grupo) => (
             <nav key={grupo.titulo} className="links-atalhos" aria-label={grupo.titulo} data-calma>

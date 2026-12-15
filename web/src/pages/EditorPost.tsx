@@ -17,6 +17,7 @@ import {
 } from '@cbb/shared';
 import MDEditor, { commands, insertTextAtPosition, type ICommand } from '@uiw/react-md-editor';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -37,7 +38,7 @@ import {
   theme,
   Typography,
 } from 'antd';
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
 import { LuArrowLeft, LuFileUp, LuImagePlus } from 'react-icons/lu';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
@@ -51,11 +52,12 @@ import {
 } from '../api/blog';
 import { usePodeEditar } from '../api/sessao';
 import { useSprites } from '../api/sprites';
+import { useAtrasado } from '../atrasado';
 import { dataHora } from '../datas';
 import { lerMarkdown } from '../markdown';
 import { regra } from '../regra';
 import { useTema } from '../tema';
-import { xadrez } from './Sprites';
+import { EscolhaDoSprite } from './EscolhaDoSprite';
 
 export const corDoStatus = (status: StatusPost) => (status === 'publicado' ? 'green' : 'default');
 
@@ -225,16 +227,6 @@ function Capa({ url, podeEditar, aoMudar }: PropsCapa) {
   );
 }
 
-/** The value, but only after it stops changing for a moment. */
-function useAtrasado<T>(valor: T, espera: number): T {
-  const [atrasado, setAtrasado] = useState(valor);
-  useEffect(() => {
-    const relogio = setTimeout(() => setAtrasado(valor), espera);
-    return () => clearTimeout(relogio);
-  }, [valor, espera]);
-  return atrasado;
-}
-
 interface PropsPrevia {
   titulo: string;
   resumo: string;
@@ -248,6 +240,8 @@ interface PropsPrevia {
 function PreviaDoCompartilhamento(props: PropsPrevia) {
   const { titulo, resumo, slug, spriteId, corFundo, publicado } = props;
   const { token } = theme.useToken();
+  const sprites = useSprites().data;
+  const semCapivara = spriteId === null && sprites && !sprites.some((sprite) => sprite.padrao);
   // Typing does not ask the server for a new image at every letter.
   const texto = useAtrasado(`${titulo}\n${resumo}`, 500);
   const [tituloDaImagem = '', resumoDaImagem = ''] = texto.split('\n');
@@ -259,6 +253,19 @@ function PreviaDoCompartilhamento(props: PropsPrevia) {
   });
   return (
     <Flex vertical gap="small">
+      {semCapivara && (
+        <Alert
+          type="warning"
+          showIcon
+          title="A imagem está sem capivara"
+          description={
+            <>
+              Escolha um sprite para este artigo ou defina o padrão na página{' '}
+              <Link to="/sprites">Sprites</Link>.
+            </>
+          }
+        />
+      )}
       <div
         style={{
           overflow: 'hidden',
@@ -302,91 +309,6 @@ function PreviaDoCompartilhamento(props: PropsPrevia) {
           : 'Só vale depois de publicar: o link de um rascunho mostra a prévia geral do blog.'}
       </Typography.Text>
     </Flex>
-  );
-}
-
-interface PropsEscolha {
-  aberto: boolean;
-  atual: number | null;
-  aoEscolher: (id: number | null) => void;
-  aoFechar: () => void;
-}
-
-/** Picks the sprite of the share image among the ones sent in the Sprites page. */
-function EscolhaDoSprite({ aberto, atual, aoEscolher, aoFechar }: PropsEscolha) {
-  const { token } = theme.useToken();
-  const { data, isLoading } = useSprites();
-  const opcoes = [{ id: null, nome: 'Padrão', url: null }, ...(data ?? [])];
-
-  return (
-    <Modal title="Alterar Sprite" open={aberto} onCancel={aoFechar} footer={null} width={640}>
-      <Flex vertical gap="middle">
-        <Typography.Text type="secondary">
-          Envie desenhos novos na página <Link to="/sprites">Sprites</Link>.
-        </Typography.Text>
-        <Spin spinning={isLoading}>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-              gap: token.marginSM,
-            }}
-          >
-            {opcoes.map((opcao) => (
-              <button
-                key={opcao.id ?? 'padrao'}
-                type="button"
-                aria-pressed={opcao.id === atual}
-                onClick={() => {
-                  aoEscolher(opcao.id);
-                  aoFechar();
-                }}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: token.marginXS,
-                  padding: token.paddingXS,
-                  cursor: 'pointer',
-                  font: 'inherit',
-                  color: token.colorText,
-                  background: token.colorBgContainer,
-                  border: `2px solid ${opcao.id === atual ? token.colorPrimary : token.colorBorderSecondary}`,
-                  borderRadius: token.borderRadiusLG,
-                }}
-              >
-                <span
-                  style={{
-                    ...xadrez(token.colorFillSecondary),
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    height: 110,
-                    borderRadius: token.borderRadius,
-                    color: token.colorTextSecondary,
-                  }}
-                >
-                  {opcao.url ? (
-                    <img
-                      src={opcao.url}
-                      alt=""
-                      loading="lazy"
-                      style={{ maxWidth: '100%', maxHeight: 110, objectFit: 'contain' }}
-                    />
-                  ) : (
-                    'Capivara padrão'
-                  )}
-                </span>
-                <span
-                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                >
-                  {opcao.nome}
-                </span>
-              </button>
-            ))}
-          </div>
-        </Spin>
-      </Flex>
-    </Modal>
   );
 }
 
@@ -658,15 +580,23 @@ function Formulario({ post }: { post: Post | null }) {
               publicado={status === 'publicado'}
             />
           </Card>
-          <EscolhaDoSprite
-            aberto={escolhendoSprite}
-            atual={spriteId}
-            aoEscolher={(id) => {
-              setSpriteId(id);
-              setAlterado(true);
-            }}
-            aoFechar={() => setEscolhendoSprite(false)}
-          />
+          <Modal
+            title="Alterar Sprite"
+            open={escolhendoSprite}
+            onCancel={() => setEscolhendoSprite(false)}
+            footer={null}
+            width={640}
+          >
+            <EscolhaDoSprite
+              comPadrao
+              atual={spriteId}
+              aoEscolher={(id) => {
+                setSpriteId(id);
+                setAlterado(true);
+                setEscolhendoSprite(false);
+              }}
+            />
+          </Modal>
         </Col>
       </Row>
     </Form>

@@ -61,6 +61,13 @@ function registrarApiPublica(
         .type('image/png')
         .send(previas.gerar(post));
     });
+    /** The share image of the pages that are not a post. */
+    escopo.get('/api/publico/previa.png', publico, async (_req, reply) =>
+      reply
+        .header('Cache-Control', 'public, max-age=86400')
+        .type('image/png')
+        .send(previas.geral()),
+    );
     escopo.get('/api/publico/tags', publico, async () => blog.tags({ publico: true }));
     escopo.get<{ Params: { arquivo: string } }>(
       '/api/publico/imagens/:arquivo',

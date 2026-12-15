@@ -1,0 +1,23 @@
+/** The palette of the scenery, the frame and the texts. The capybara brings its own colors. */
+export const CORES = {
+  contorno: '#2b1a1c',
+  ceu: '#123b36',
+  ceuClaro: '#184d45',
+  morro: '#1f6654',
+  morroEscuro: '#174f43',
+  chao: '#0b2826',
+  grama: '#2f8a63',
+  sol: '#f7c548',
+  solClaro: '#ffdf7e',
+  laranja: '#d97757',
+  laranjaClaro: '#f09a74',
+  laranjaEscuro: '#a94f37',
+  creme: '#fbeecb',
+  metal: '#c9d6cf',
+  metalEscuro: '#7d948d',
+  azul: '#3f7fb5',
+  azulClaro: '#6fb0dc',
+  azulEscuro: '#2a5a86',
+  noiteEscura: '#222638',
+  ocre: '#c98a2e',
+};

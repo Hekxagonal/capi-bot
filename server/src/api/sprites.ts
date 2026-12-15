@@ -17,6 +17,13 @@ export function registrarRotasSprites(
   sprites: Sprites,
   { ver, editar }: { ver: Nivel; editar: Nivel },
 ) {
+  /** The capybara of the links page. Not found until someone picks the default sprite. */
+  servidor.get('/api/publico/capivara.png', { config: { nivel: 'publico' } }, (_req, reply) => {
+    const padrao = sprites.padrao();
+    const dados = padrao && sprites.dados(padrao.id);
+    if (!dados) return reply.code(404).send({ erro: 'Nenhum sprite padrão.' });
+    return reply.header('Cache-Control', 'public, max-age=300').type('image/png').send(dados);
+  });
   servidor.get('/api/sprites', ver, async () => sprites.listar());
   servidor.get('/api/sprites/:id/imagem', ver, async (req, reply) => {
     const dados = sprites.dados(idSchema.parse(req.params).id);
@@ -41,6 +48,9 @@ export function registrarRotasSprites(
       renomearSpriteSchema.parse(req.body).nome,
       autorDaSessao(req),
     ),
+  );
+  servidor.put('/api/sprites/:id/padrao', editar, async (req) =>
+    sprites.definirPadrao(idSchema.parse(req.params).id, autorDaSessao(req)),
   );
   servidor.delete('/api/sprites/:id', editar, async (req, reply) => {
     sprites.excluir(idSchema.parse(req.params).id, autorDaSessao(req));

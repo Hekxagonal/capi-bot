@@ -51,6 +51,7 @@ export function criarSprites({ db, auditoria, agora = () => new Date() }: Depend
     tamanho: sprites.tamanho,
     criadoEm: sprites.criadoEm,
     posts: count(posts.id),
+    padrao: sprites.padrao,
   };
   type Linha = Omit<Sprite, 'url' | 'criadoEm'> & { criadoEm: Date };
   const paraSprite = (linha: Linha): Sprite => ({
@@ -66,6 +67,13 @@ export function criarSprites({ db, auditoria, agora = () => new Date() }: Depend
     if (!linha) throw new ErroDeUso('Esse sprite não existe.');
     return paraSprite(linha);
   }
+
+  const buscarPadrao = () =>
+    db
+      .select({ id: sprites.id, nome: sprites.nome })
+      .from(sprites)
+      .where(eq(sprites.padrao, true))
+      .get();
 
   return {
     listar: (): Sprite[] =>
@@ -110,6 +118,26 @@ export function criarSprites({ db, auditoria, agora = () => new Date() }: Depend
       return obter(id);
     },
 
+    definirPadrao(id: number, autor: Autor): Sprite {
+      const sprite = obter(id);
+      if (sprite.padrao) return sprite;
+      const anterior = buscarPadrao();
+      db.transaction((tx) => {
+        tx.update(sprites).set({ padrao: false }).where(eq(sprites.padrao, true)).run();
+        tx.update(sprites).set({ padrao: true }).where(eq(sprites.id, id)).run();
+      });
+      auditoria.registrar(autor, {
+        acao: 'Definiu o sprite padrão',
+        alvo: sprite.nome,
+        antes: { nome: anterior?.nome ?? null },
+        depois: { nome: sprite.nome },
+      });
+      return obter(id);
+    },
+
+    /** Null until someone picks one. */
+    padrao: (): { id: number } | null => buscarPadrao() ?? null,
+
     /** Posts that used it go back to the default sprite. */
     excluir(id: number, autor: Autor) {
       const sprite = obter(id);
@@ -117,7 +145,7 @@ export function criarSprites({ db, auditoria, agora = () => new Date() }: Depend
       auditoria.registrar(autor, {
         acao: 'Excluiu sprite',
         alvo: sprite.nome,
-        antes: { nome: sprite.nome, artigos: sprite.posts },
+        antes: { nome: sprite.nome, artigos: sprite.posts, padrao: sprite.padrao },
       });
     },
 

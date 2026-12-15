@@ -20,7 +20,6 @@ COPY server/drizzle server/drizzle
 COPY server/prompts server/prompts
 COPY server/knowledge server/knowledge
 COPY server/structure server/structure
-COPY server/assets server/assets
 COPY --from=build /app/server/dist server/dist
 COPY --from=build /app/web/dist web/dist
 RUN mkdir data && chown node:node data

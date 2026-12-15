@@ -30,5 +30,11 @@ export const useRenomearSprite = () =>
     'Sprite renomeado.',
   );
 
+export const useDefinirSpritePadrao = () =>
+  useAcao(
+    (id: number) => pedir<Sprite>(`/api/sprites/${id}/padrao`, 'PUT'),
+    'Sprite padrão definido.',
+  );
+
 export const useExcluirSprite = () =>
   useAcao((id: number) => pedir(`/api/sprites/${id}`, 'DELETE'), 'Sprite excluído.');

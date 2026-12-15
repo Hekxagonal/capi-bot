@@ -1,9 +1,27 @@
 import { MAXIMO_LADO_SPRITE, MAXIMO_SPRITE_MB, nomeSpriteSchema, type Sprite } from '@cbb/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Empty, Flex, Popconfirm, Spin, theme, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Popconfirm,
+  Spin,
+  Tag,
+  theme,
+  Typography,
+} from 'antd';
 import { useState, type CSSProperties, type DragEvent } from 'react';
 import { LuUpload } from 'react-icons/lu';
-import { enviarSprite, useExcluirSprite, useRenomearSprite, useSprites } from '../api/sprites';
+import {
+  enviarSprite,
+  useDefinirSpritePadrao,
+  useExcluirSprite,
+  useRenomearSprite,
+  useSprites,
+} from '../api/sprites';
 import { usePodeEditar } from '../api/sessao';
 import { dataHora } from '../datas';
 
@@ -25,6 +43,7 @@ function CartaoDoSprite({ sprite, podeEditar }: { sprite: Sprite; podeEditar: bo
   const { message } = App.useApp();
   const renomear = useRenomearSprite();
   const excluir = useExcluirSprite();
+  const definirPadrao = useDefinirSpritePadrao();
 
   function aoRenomear(texto: string) {
     const nome = nomeSpriteSchema.safeParse(texto);
@@ -42,8 +61,14 @@ function CartaoDoSprite({ sprite, podeEditar }: { sprite: Sprite; podeEditar: bo
             ...xadrez(token.colorFillSecondary),
             height: 180,
             borderRadius: token.borderRadius,
+            position: 'relative',
           }}
         >
+          {sprite.padrao && (
+            <Tag color="green" style={{ position: 'absolute', top: 8, left: 8, margin: 0 }}>
+              Padrão
+            </Tag>
+          )}
           <img
             src={sprite.url}
             alt={sprite.nome}
@@ -62,29 +87,43 @@ function CartaoDoSprite({ sprite, podeEditar }: { sprite: Sprite; podeEditar: bo
           {sprite.largura} × {sprite.altura} px · {tamanho(sprite.tamanho)}
           <br />
           {sprite.posts === 0
-            ? 'Nenhum artigo usa'
+            ? 'Nenhum artigo escolheu este sprite'
             : sprite.posts === 1
-              ? 'Usado em 1 artigo'
-              : `Usado em ${sprite.posts} artigos`}
+              ? 'Escolhido em 1 artigo'
+              : `Escolhido em ${sprite.posts} artigos`}
           <br />
           Enviado em {dataHora(sprite.criadoEm)}
         </Typography.Text>
         {podeEditar && (
-          <Popconfirm
-            title={`Excluir ${sprite.nome}?`}
-            description={
-              sprite.posts
-                ? 'Os artigos que usam este sprite voltam ao sprite padrão.'
-                : 'O desenho é apagado do painel.'
-            }
-            okText="Excluir"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => excluir.mutateAsync(sprite.id).catch(() => {})}
-          >
-            <Button size="small" danger style={{ alignSelf: 'flex-start' }}>
-              Excluir
-            </Button>
-          </Popconfirm>
+          <Flex gap="small" wrap>
+            {!sprite.padrao && (
+              <Button
+                size="small"
+                loading={definirPadrao.isPending}
+                onClick={() => definirPadrao.mutate(sprite.id)}
+              >
+                Usar como padrão
+              </Button>
+            )}
+            <Popconfirm
+              title={`Excluir ${sprite.nome}?`}
+              description={
+                sprite.padrao
+                  ? 'A página de links e os artigos sem sprite próprio ficam sem capivara até você escolher outro padrão.'
+                  : sprite.posts
+                    ? 'Os artigos que usam este sprite voltam ao sprite padrão.'
+                    : 'O desenho é apagado do painel. Os selos que o usam não mudam.'
+              }
+              styles={{ root: { maxWidth: 320 } }}
+              okText="Excluir"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => excluir.mutateAsync(sprite.id).catch(() => {})}
+            >
+              <Button size="small" danger>
+                Excluir
+              </Button>
+            </Popconfirm>
+          </Flex>
         )}
       </Flex>
     </Card>
@@ -161,11 +200,19 @@ export default function Sprites() {
     >
       <Flex vertical gap="middle">
         <Typography.Text type="secondary">
-          Desenhos da capivara para a imagem de compartilhamento dos artigos do blog. Envie em PNG
+          Desenhos da capivara para os artigos do blog, a página de links e os selos. Envie em PNG
           com fundo transparente, até {MAXIMO_SPRITE_MB} MB e {MAXIMO_LADO_SPRITE} px de lado.
-          {podeEditar && ' Você também pode arrastar os arquivos para cá.'} Para usar um sprite,
-          abra um artigo no Blog e clique em Alterar Sprite.
+          {podeEditar && ' Você também pode arrastar os arquivos para cá.'} O sprite padrão aparece
+          na página de links e nos artigos que não escolheram outro.
         </Typography.Text>
+        {!!data?.length && !data.some((sprite) => sprite.padrao) && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Nenhum sprite padrão"
+            description="A página de links e os artigos sem sprite próprio estão sem capivara. Clique em Usar como padrão no desenho que deve aparecer neles."
+          />
+        )}
         {isLoading ? (
           <Flex justify="center" style={{ padding: 48 }}>
             <Spin />
@@ -185,7 +232,7 @@ export default function Sprites() {
         ) : (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="Nenhum sprite enviado. Os artigos usam o sprite padrão."
+            description="Nenhum sprite enviado. Os artigos e a página de links estão sem capivara."
           />
         )}
       </Flex>

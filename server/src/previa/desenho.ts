@@ -368,14 +368,23 @@ export interface DadosDoDesenho {
   corFundo: string;
   /** PNG of the sprite. Null: no sprite, and the text takes the whole width. */
   sprite: Buffer | null;
+  /** False for the general image of the site: only a large title, with no header or label. */
+  ehArtigo?: boolean;
 }
 
-/** The share image of a blog post, as a PNG. */
-export function desenharPrevia({ titulo, resumo, corFundo, sprite }: DadosDoDesenho): Buffer {
+/** The share image of a blog post, or of the whole site, as a PNG. */
+export function desenharPrevia({
+  titulo,
+  resumo,
+  corFundo,
+  sprite,
+  ehArtigo = true,
+}: DadosDoDesenho): Buffer {
   const tela = criarTela();
   const largura = (sprite ? CAIXA_DO_SPRITE.x - 30 : LARGURA - MARGEM) - MARGEM;
-  const rotulo: Bloco = { linhas: [ROTULO], escala: 2, entre: 0 };
+  const rotulo: Bloco = { linhas: ehArtigo ? [ROTULO] : [], escala: 2, entre: 0 };
   const blocoTitulo = ajustar(limparTexto(titulo), largura, [
+    ...(ehArtigo ? [] : [{ escala: 15, linhas: 1 }]),
     { escala: 5, linhas: 3 },
     { escala: 4, linhas: 4 },
     { escala: 3, linhas: 5 },
@@ -388,7 +397,7 @@ export function desenharPrevia({ titulo, resumo, corFundo, sprite }: DadosDoDese
 
   const partes = [
     { bloco: rotulo, cor: CINZA, depois: 24 },
-    { bloco: blocoTitulo, cor: CREME, depois: 30 },
+    { bloco: blocoTitulo, cor: ehArtigo ? CREME : SOL, depois: ehArtigo ? 30 : 48 },
     { bloco: blocoResumo, cor: CREME, depois: 0 },
   ].filter((p) => p.bloco.linhas.length);
   const total = partes.reduce(
@@ -396,7 +405,7 @@ export function desenharPrevia({ titulo, resumo, corFundo, sprite }: DadosDoDese
     0,
   );
   // Centered between the header and the ground.
-  const topo = Math.round((120 + ALTURA - CHAO - 20 - total) / 2);
+  const topo = Math.round(((ehArtigo ? 120 : 20) + ALTURA - CHAO - 20 - total) / 2);
 
   desenharFundo(tela, tonsDe(deHex(corFundo)), !!sprite, [
     { x: 0, y: 20, largura: 560, altura: 80 },
@@ -405,9 +414,11 @@ export function desenharPrevia({ titulo, resumo, corFundo, sprite }: DadosDoDese
   ]);
   if (sprite) desenharSprite(tela, sprite);
 
-  tela.bloco(MARGEM, 48, { linhas: ['CAPI'], escala: 3, entre: 0 }, SOL, SOMBRA);
-  const nome: Bloco = { linhas: [limparTexto(NOME_DO_SITE)], escala: 2, entre: 0 };
-  tela.bloco(MARGEM + 4 * 24 + 20, 56, nome, CREME, SOMBRA);
+  if (ehArtigo) {
+    tela.bloco(MARGEM, 48, { linhas: ['CAPI'], escala: 3, entre: 0 }, SOL, SOMBRA);
+    const nome: Bloco = { linhas: [limparTexto(NOME_DO_SITE)], escala: 2, entre: 0 };
+    tela.bloco(MARGEM + 4 * 24 + 20, 56, nome, CREME, SOMBRA);
+  }
   let y = topo;
   for (const parte of partes) {
     tela.bloco(MARGEM, y, parte.bloco, parte.cor, SOMBRA);

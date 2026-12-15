@@ -20,8 +20,6 @@ export const MAXIMO_TAGS = 10;
 export const NOME_DO_SITE = 'Claude Builders Brasil';
 export const DESCRICAO_DO_BLOG = 'Artigos da comunidade Claude Builders Brasil.';
 export const tituloDaPrevia = (titulo: string) => `${titulo} · ${NOME_DO_SITE}`;
-/** Image of the card when the post has no cover. */
-export const IMAGEM_DA_PREVIA = '/assets/previa.png';
 export const MAXIMO_POR_PAGINA = 50;
 
 /** Background of the share image when the post has no color of its own. */

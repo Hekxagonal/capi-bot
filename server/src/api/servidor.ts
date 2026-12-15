@@ -5,7 +5,7 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import secureSession from '@fastify/secure-session';
 import estaticos from '@fastify/static';
-import { DESCRICAO_DO_BLOG, IMAGEM_DA_PREVIA, tituloDaPrevia } from '@cbb/shared';
+import { DESCRICAO_DO_BLOG, tituloDaPrevia } from '@cbb/shared';
 import fastify, { LogController, type FastifyBaseLogger, type FastifyError } from 'fastify';
 import { ZodError, z } from 'zod';
 import type { Aplicacao } from '../app';
@@ -94,10 +94,10 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
             ? DESCRICAO_DO_BLOG
             : 'Links da Capi, o bot da comunidade Claude Builders Brasil.'),
         url: `${site}${post ? `/blog/${post.slug}` : noBlog ? '/blog' : '/'}`,
-        // The image of a post is drawn from its data; the address changes when the data does.
+        // The images are drawn from the data; the address changes when the data does.
         imagem: post
           ? `${site}/api/publico/posts/${post.slug}/previa.png?v=${app.previas.versao(post)}`
-          : `${site}${IMAGEM_DA_PREVIA}`,
+          : `${site}/api/publico/previa.png?v=${app.previas.versaoGeral()}`,
       });
       return reply
         .type('text/html; charset=utf-8')

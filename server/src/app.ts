@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { criarAutorizador } from './auth/autorizar';
 import { criarComandosDeAdministracao } from './bot/administracao';
 import type { Comando } from './bot/comandos';
@@ -16,7 +15,6 @@ import { configuracoesPadrao, type Ambiente } from './config';
 import type { Banco } from './db';
 import { criarLimites } from './limits/limites';
 import type { Logger } from './logger';
-import { caminhoServidor } from './paths';
 import { criarAgentes } from './services/agentes';
 import { criarAuditoria } from './services/auditoria';
 import { criarBlog } from './services/blog';
@@ -27,6 +25,7 @@ import { criarModeracao, type ModeracaoDiscord } from './services/moderacao';
 import { criarRegistroDeNiveis } from './services/niveis';
 import { criarPresets } from './services/presets';
 import { criarPrevias } from './services/previas';
+import { criarSelos } from './services/selos';
 import { criarSprites } from './services/sprites';
 import { criarUso } from './services/uso';
 
@@ -54,11 +53,8 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const presets = criarPresets(db, auditoria);
   const blog = criarBlog({ db, auditoria, urlBase: env.PUBLIC_URL });
   const sprites = criarSprites({ db, auditoria });
-  const spritePadrao = caminhoServidor('assets/sprite-padrao.png');
-  const previas = criarPrevias({
-    sprites,
-    spritePadrao: existsSync(spritePadrao) ? readFileSync(spritePadrao) : null,
-  });
+  const selos = criarSelos({ db, auditoria, sprites });
+  const previas = criarPrevias(sprites);
   const uso = criarUso(db, auditoria, configuracoes.obter);
   const eventos = criarEventos({ db, agenda, auditoria, logger });
   const moderacao = criarModeracao({
@@ -128,6 +124,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     blog,
     sprites,
     previas,
+    selos,
     uso,
     eventos,
     moderacao,

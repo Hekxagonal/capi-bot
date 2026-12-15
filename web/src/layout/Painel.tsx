@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import { lazy, Suspense } from 'react';
 import {
+  LuBadgeCheck,
   LuBot,
   LuCalendarDays,
   LuFileText,
@@ -89,6 +90,12 @@ const PAGINAS = [
     nome: 'Sprites',
     icone: <LuSmile />,
     Pagina: lazy(() => import('../pages/Sprites')),
+  },
+  {
+    caminho: '/selos',
+    nome: 'Selos',
+    icone: <LuBadgeCheck />,
+    Pagina: lazy(() => import('../pages/Selos')),
   },
   {
     caminho: '/pixel-art',

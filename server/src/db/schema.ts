@@ -1,5 +1,14 @@
-import type { AcaoRegistrada, AjustesPixelArt } from '@cbb/shared';
-import { blob, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { AcaoRegistrada, AjustesArteSelo, AjustesPixelArt } from '@cbb/shared';
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 const criadoEm = () => integer('criado_em', { mode: 'timestamp_ms' }).notNull();
 const idAuto = () => integer('id').primaryKey({ autoIncrement: true });
@@ -170,7 +179,7 @@ export const imagens = sqliteTable('imagens', {
   enviadoPor: text('enviado_por').notNull(),
 });
 
-/** Drawings of the capybara for the share image of the posts. Always PNG. */
+/** Drawings of the capybara, sent in the dashboard: none comes with the code. Always PNG. */
 export const sprites = sqliteTable('sprites', {
   id: idAuto(),
   criadoEm: criadoEm(),
@@ -182,6 +191,8 @@ export const sprites = sqliteTable('sprites', {
   tamanho: integer('tamanho').notNull(),
   dados: blob('dados', { mode: 'buffer' }).notNull(),
   enviadoPor: text('enviado_por').notNull(),
+  /** At most one. Posts without a sprite of their own use it. */
+  padrao: integer('padrao', { mode: 'boolean' }).notNull().default(false),
 });
 
 /** Blog posts. The text search lives in the posts_busca FTS5 table, kept by triggers. */
@@ -285,4 +296,52 @@ export const niveis = sqliteTable(
     atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
   },
   (t) => [index('niveis_nivel').on(t.nivel)],
+);
+
+/**
+ * The capybara of each type of seal. A change is a new row: the seals already issued keep theirs,
+ * so their images stay authentic.
+ */
+export const selosArtes = sqliteTable(
+  'selos_artes',
+  {
+    id: idAuto(),
+    criadoEm: criadoEm(),
+    tipo: text('tipo', { enum: ['projeto', 'expert'] }).notNull(),
+    /** Only to show which one was picked. The seals use the copy in `dados`. */
+    spriteId: integer('sprite_id').references(() => sprites.id, { onDelete: 'set null' }),
+    /** The PNG itself, so deleting the sprite does not change any seal. */
+    dados: blob('dados', { mode: 'buffer' }).notNull(),
+    ajustes: text('ajustes', { mode: 'json' }).$type<AjustesArteSelo>().notNull(),
+    autorId: text('autor_id').notNull(),
+    autorNome: text('autor_nome').notNull(),
+  },
+  (t) => [index('selos_artes_tipo').on(t.tipo)],
+);
+
+/** Seals issued in the dashboard. The image is drawn again from the texts whenever it is needed. */
+export const selos = sqliteTable(
+  'selos',
+  {
+    id: idAuto(),
+    criadoEm: criadoEm(),
+    atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
+    tipo: text('tipo', { enum: ['projeto', 'expert'] }).notNull(),
+    nome: text('nome').notNull(),
+    github: text('github').notNull(),
+    discord: text('discord').notNull(),
+    arteId: integer('arte_id')
+      .notNull()
+      .references(() => selosArtes.id),
+    /** sha256 of the pixels of each size: an image is authentic when its pixels match one. */
+    assinaturaPequeno: text('assinatura_pequeno').notNull(),
+    assinaturaGrande: text('assinatura_grande').notNull(),
+    autorId: text('autor_id').notNull(),
+    autorNome: text('autor_nome').notNull(),
+  },
+  (t) => [
+    uniqueIndex('selos_textos').on(t.tipo, t.nome, t.github, t.discord),
+    index('selos_assinatura_pequeno').on(t.assinaturaPequeno),
+    index('selos_assinatura_grande').on(t.assinaturaGrande),
+  ],
 );

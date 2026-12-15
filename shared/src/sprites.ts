@@ -8,7 +8,7 @@ export const MAXIMO_LADO_SPRITE = 2048;
 export const nomeSpriteSchema = z.string().trim().min(1).max(60);
 export const renomearSpriteSchema = z.object({ nome: nomeSpriteSchema });
 
-/** A drawing of the capybara that the share image of a blog post can use. */
+/** A drawing of the capybara, for the share images, the links page and the seals. */
 export interface Sprite {
   id: number;
   nome: string;
@@ -20,4 +20,6 @@ export interface Sprite {
   criadoEm: string;
   /** How many blog posts use it. */
   posts: number;
+  /** Used by the links page and by everything that did not choose a sprite. At most one. */
+  padrao: boolean;
 }

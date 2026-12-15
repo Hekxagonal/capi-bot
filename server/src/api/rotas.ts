@@ -18,6 +18,7 @@ import { z } from 'zod';
 import type { Aplicacao } from '../app';
 import type { Ambiente } from '../config';
 import { registrarRotasBlog } from './blog';
+import { registrarRotasSelos } from './selos';
 import { registrarRotasSprites } from './sprites';
 import { autorDaSessao, usuarioDaSessao } from './guarda';
 
@@ -54,6 +55,7 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
     blog,
     sprites,
     previas,
+    selos,
   } = app;
   const ver = {
     config: {
@@ -171,4 +173,5 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
 
   registrarRotasBlog(servidor, blog, previas, env, { ver, editar });
   registrarRotasSprites(servidor, sprites, { ver, editar });
+  registrarRotasSelos(servidor, selos, { ver, editar });
 }

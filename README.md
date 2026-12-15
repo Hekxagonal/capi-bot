@@ -185,6 +185,26 @@ A página **Moderação** do painel controla filtros que o bot aplica em toda me
 
 Vêm três filtros prontos: chave de API da Anthropic (remove e avisa por DM), anúncio de venda e cobrança (vão para revisão). Use "Testar uma mensagem" para ajustar os termos sem esperar alguém postar.
 
+## Sprites
+
+O repositório não traz nenhum desenho da capivara. Eles são enviados na página **Sprites** do painel, em PNG com fundo transparente, e ficam no banco.
+
+Na primeira vez, envie um sprite e clique em **Usar como padrão**. Ele aparece na página de links, na imagem de compartilhamento do site e nos artigos do blog que não escolheram outro. Sem sprite padrão, tudo funciona, só que sem capivara. O cenário e as letras são desenhados por código, em [`server/src/previa/`](server/src/previa/desenho.ts).
+
+## Selos
+
+A página **Selos** do painel gera os selos da comunidade em PNG, em dois tipos: **Projeto** e **Expert**. O cenário de cada tipo é fixo, e só os textos mudam: nome, GitHub e, no selo de expert, Discord.
+
+Na primeira vez, envie os sprites dos selos na página Sprites e clique em **Capivara dos selos** para escolher o de cada tipo e ajustar a posição. O selo não redimensiona o sprite: use um de até 112 × 122 px, sem pixels semitransparentes.
+
+- Cada selo sai em dois tamanhos, pequeno e grande, com uma versão `@2x` de cada um para telas de alta densidade.
+- O banco guarda os textos, a capivara usada e a assinatura dos pixels, não as imagens. O painel desenha o selo de novo a cada download.
+- Trocar a capivara de um tipo só vale para os próximos selos. Os já registrados continuam com a antiga, e autênticos, até serem editados.
+- **Verificar selo** compara um PNG, pixel a pixel, com os selos registrados. Print, cópia redimensionada ou convertida para outro formato não passa: peça o arquivo original ou procure o nome na lista.
+- Editar ou excluir um selo faz as imagens antigas dele deixarem de ser autênticas.
+
+O desenho do cenário fica em [`server/src/selos/`](server/src/selos/desenho.ts). Mudar esse código muda a assinatura, e um teste avisa: as imagens novas dos selos já registrados só passam na verificação depois que as assinaturas no banco forem refeitas.
+
 ## Agentes (MCP)
 
 O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, sprites e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
