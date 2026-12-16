@@ -8,6 +8,7 @@ import {
   filtroPostsPainelSchema,
   filtroSchema,
   LADO_RECORTE_SELO,
+  MAXIMO_IMAGEM_MB,
   MAXIMO_SPRITE_MB,
   nomeSpriteSchema,
   postSchema,
@@ -16,6 +17,7 @@ import {
   salvarConteudoSchema,
   testarFiltrosSchema,
   tipoSeloSchema,
+  type TipoImagem,
 } from '@cbb/shared';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
@@ -58,9 +60,13 @@ interface Opcoes<S extends z.ZodRawShape> {
   altera?: 'sim' | 'destrutiva';
 }
 
-/** A tool that answers with a picture instead of JSON. */
-class ImagemPng {
-  constructor(readonly dados: Buffer) {}
+/** A tool that answers with a picture, and maybe some data about it, instead of only JSON. */
+class Imagem {
+  constructor(
+    readonly dados: Buffer,
+    readonly tipo: TipoImagem = 'image/png',
+    readonly sobre?: object,
+  ) {}
 }
 
 const erro = (texto: string): CallToolResult => ({
@@ -107,10 +113,12 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
           return erro('Acesso restrito à Organização.');
         }
         const resultado = await executar(dados as z.infer<z.ZodObject<S>>);
-        if (resultado instanceof ImagemPng) {
+        if (resultado instanceof Imagem) {
+          const { dados: bytes, tipo, sobre } = resultado;
           return {
             content: [
-              { type: 'image', data: resultado.dados.toString('base64'), mimeType: 'image/png' },
+              { type: 'image', data: bytes.toString('base64'), mimeType: tipo },
+              ...(sobre ? [{ type: 'text' as const, text: JSON.stringify(sobre, null, 2) }] : []),
             ],
           };
         }
@@ -410,6 +418,62 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
   );
 
   ferramenta(
+    'listar_imagens',
+    {
+      titulo: 'Listar imagens do blog',
+      descricao:
+        'Imagens guardadas no painel, da mais nova para a mais antiga, com o endereço, o tamanho ' +
+        'em bytes e os artigos que usam cada uma, na capa ou no texto, inclusive rascunhos. Para ' +
+        'reutilizar uma, ponha a url no conteúdo do artigo, como ![descrição](url), ou o id em capaId.',
+      entrada: {
+        postId: id.optional().describe('Só as imagens que este artigo usa'),
+        semUso: z.boolean().optional().describe('true: só as que nenhum artigo usa'),
+      },
+    },
+    ({ postId, semUso }) =>
+      blog
+        .listarImagens()
+        .filter(
+          ({ posts }) =>
+            (!postId || posts.some((post) => post.id === postId)) && (!semUso || !posts.length),
+        ),
+  );
+
+  ferramenta(
+    'ver_imagem',
+    {
+      titulo: 'Ver uma imagem do blog',
+      descricao: 'Mostra a imagem e os artigos que a usam. O id vem de listar_imagens.',
+      entrada: { id },
+    },
+    (dados) => {
+      const sobre = blog.listarImagens().find((imagem) => imagem.id === dados.id);
+      const imagem = sobre && blog.imagem(sobre.url.split('/').pop()!);
+      if (!imagem) throw new ErroDeUso('Essa imagem não existe.');
+      return new Imagem(imagem.dados, imagem.tipo, sobre);
+    },
+  );
+
+  ferramenta(
+    'enviar_imagem',
+    {
+      titulo: 'Enviar uma imagem para o blog',
+      descricao:
+        `Guarda uma imagem para usar nos artigos: PNG, JPEG, GIF ou WebP, até ${MAXIMO_IMAGEM_MB} MB, ` +
+        'inteira em base64. Devolve o id, para capaId, e a url, para o conteúdo: ![descrição](url). ' +
+        'A mesma imagem enviada de novo não é duplicada.',
+      entrada: {
+        base64: z
+          .string()
+          .max(Math.ceil((MAXIMO_IMAGEM_MB * 1024 * 1024 * 4) / 3) + 4)
+          .describe('O arquivo em base64, sem o prefixo data:'),
+      },
+      altera: 'sim',
+    },
+    ({ base64 }) => blog.salvarImagem(Buffer.from(base64, 'base64'), autor),
+  );
+
+  ferramenta(
     'listar_sprites',
     {
       titulo: 'Listar sprites',
@@ -431,7 +495,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
     (dados) => {
       const png = sprites.dados(dados.id);
       if (!png) throw new ErroDeUso('Esse sprite não existe.');
-      return new ImagemPng(png);
+      return new Imagem(png);
     },
   );
 
@@ -444,7 +508,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
         'sprite, título e resumo. Use depois de mudar o sprite ou a cor para conferir o resultado.',
       entrada: { id },
     },
-    (dados) => new ImagemPng(previas.gerar(blog.obter(dados.id))),
+    (dados) => new Imagem(previas.gerar(blog.obter(dados.id))),
   );
 
   ferramenta(
@@ -532,7 +596,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
       },
     },
     ({ tipo, mostrar, spriteId, ...ajustes }) =>
-      new ImagemPng(
+      new Imagem(
         mostrar === 'desenho'
           ? selos.desenho(spriteId)
           : selos.previaDaArte(tipo, { spriteId, ajustes }, mostrar),
@@ -699,7 +763,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
     {
       titulo: 'Criar um artigo do blog',
       descricao:
-        'Cria um rascunho, com o conteúdo em Markdown. Aceita HTML simples, como no GitHub. Para citar um prompt da biblioteca, use um bloco de código com a linguagem prompt:<slug>; dentro vai o trecho a mostrar, ou nada para mostrar o começo. Slug vazio: feito do título. Sem capa: ' +
+        'Cria um rascunho, com o conteúdo em Markdown. Aceita HTML simples, como no GitHub. Para citar um prompt da biblioteca, use um bloco de código com a linguagem prompt:<slug>; dentro vai o trecho a mostrar, ou nada para mostrar o começo. Slug vazio: feito do título. Imagens de outros sites não aparecem no artigo: envie com enviar_imagem ou reutilize uma de listar_imagens. Sem capa: ' +
         'capaId nulo. A imagem de compartilhamento usa spriteId (de listar_sprites; nulo é o ' +
         'sprite padrão) e corFundo (#rrggbb). Para aparecer no site, publique com publicar_post.',
       entrada: postSchema.shape,

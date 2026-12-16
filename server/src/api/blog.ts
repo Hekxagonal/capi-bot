@@ -151,6 +151,7 @@ export function registrarRotasBlog(
       .type('image/png')
       .send(previas.gerar(previaPostSchema.parse(req.body))),
   );
+  servidor.get('/api/blog/imagens', ver, async () => blog.listarImagens());
   servidor.post('/api/blog/imagens', editar, async (req) => {
     if (!Buffer.isBuffer(req.body)) throw new ErroDeUso('Envie uma imagem PNG, JPEG, GIF ou WebP.');
     return blog.salvarImagem(req.body, autorDaSessao(req));

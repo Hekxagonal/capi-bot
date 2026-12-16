@@ -154,3 +154,47 @@ export interface ImagemEnviada {
   id: number;
   url: string;
 }
+
+/** A post that has the image as its cover, in its text, or both. */
+export interface PostDaImagem {
+  id: number;
+  titulo: string;
+  status: StatusPost;
+  naCapa: boolean;
+  noTexto: boolean;
+}
+
+export interface ImagemGuardada extends ImagemEnviada {
+  tipo: TipoImagem;
+  /** Bytes. */
+  tamanho: number;
+  criadoEm: string;
+  posts: PostDaImagem[];
+}
+
+const IMAGEM_GUARDADA = String.raw`(?:https?:\/\/[^\s\/"'()<>]+)?\/api\/publico\/imagens\/([a-f0-9]{64})\.(?:png|jpg|gif|webp)`;
+
+/** Identifies an image sent to the dashboard by its address. Null for an image of another place. */
+export const hashDaImagem = (url: string): string | null =>
+  new RegExp(`^${IMAGEM_GUARDADA}$`).exec(url)?.[1] ?? null;
+
+/**
+ * Addresses of the images of a post, in the order they show up: in Markdown, in HTML, or a link to
+ * an image sent to the dashboard. What is inside code is only an example, and stays out.
+ */
+export function imagensDoTexto(texto: string): string[] {
+  const semCodigo = texto.replace(/^(`{3,}|~{3,})[\s\S]*?^\1|`[^`\n]+`/gm, '');
+  const achadas = semCodigo.matchAll(
+    new RegExp(
+      String.raw`!\[[^\]]*\]\(\s*<?([^\s)>]+)|<img\b[^>]*?\ssrc\s*=\s*["']?([^"'\s>]+)|${IMAGEM_GUARDADA}`,
+      'gi',
+    ),
+  );
+  const unicas = new Map<string, string>();
+  for (const [inteira, markdown, html] of achadas) {
+    const url = markdown ?? html ?? inteira;
+    const chave = hashDaImagem(url) ?? url;
+    if (!unicas.has(chave)) unicas.set(chave, url);
+  }
+  return [...unicas.values()];
+}

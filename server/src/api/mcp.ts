@@ -1,12 +1,17 @@
-import { CAMINHO_MCP } from '@cbb/shared';
+import { CAMINHO_MCP, MAXIMO_IMAGEM_MB, MAXIMO_SPRITE_MB } from '@cbb/shared';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Aplicacao } from '../app';
 import type { Nivel } from '../auth/autorizar';
 import type { Ambiente } from '../config';
 import type { Logger } from '../logger';
 import { criarServidorMcp } from '../mcp/ferramentas';
+import type { AcessoDoAgente } from '../services/agentes';
 import { CAMINHO_METADADOS } from './oauth';
+
+/** The biggest image goes whole, in base64, inside the JSON. The rest is room for the request. */
+const MAXIMO_DO_PEDIDO =
+  Math.ceil((Math.max(MAXIMO_IMAGEM_MB, MAXIMO_SPRITE_MB) * 1024 * 1024 * 4) / 3) + 256 * 1024;
 
 /**
  * The MCP server, for agents. Each request stands alone: it carries the token of an access a
@@ -21,11 +26,15 @@ export function registrarMcp(
   const nivelVer: Nivel = env.PAINEL_MODERACAO_LEITURA ? 'moderacao' : 'organizacao';
   const metadados = `${env.PUBLIC_URL}${CAMINHO_METADADOS}${CAMINHO_MCP}`;
 
+  const acessos = new WeakMap<FastifyRequest, AcessoDoAgente>();
+
   servidor.route({
     method: ['GET', 'POST', 'DELETE'],
     url: CAMINHO_MCP,
     config: { nivel: 'agente', rateLimit: { max: 600, timeWindow: '1 minute' } },
-    handler: async (req, reply) => {
+    bodyLimit: MAXIMO_DO_PEDIDO,
+    // Before the body is read: only who has access can make the server load a big request.
+    preParsing: async (req, reply) => {
       const token = /^Bearer (.+)$/i.exec(req.headers.authorization ?? '')?.[1];
       const acesso = token ? app.agentes.validar(token) : null;
       if (!acesso) {
@@ -45,7 +54,11 @@ export function registrarMcp(
         // No sessions and no server-initiated messages: there is nothing to open or to close.
         return reply.code(405).header('Allow', 'POST').send({ erro: 'Use POST.' });
       }
-
+      acessos.set(req, acesso);
+    },
+    handler: async (req, reply) => {
+      const acesso = acessos.get(req);
+      if (!acesso) throw new Error('Pedido sem acesso conferido');
       const mcp = criarServidorMcp({ app, env, acesso, logger });
       const transporte = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,

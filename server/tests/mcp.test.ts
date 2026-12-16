@@ -1,3 +1,4 @@
+import { MAXIMO_IMAGEM_MB } from '@cbb/shared';
 import { createHash } from 'node:crypto';
 import { pino } from 'pino';
 import { PNG } from 'pngjs';
@@ -379,6 +380,69 @@ describe('ferramentas', () => {
     expect(app.prompts.detalhar('prompt-pelo-agente')).toMatchObject({ texto: 'Faça isto.' });
     await chamar(access_token, 'excluir_prompt', { id });
     expect(JSON.parse((await chamar(access_token, 'listar_prompts')).texto)).toEqual([]);
+  });
+
+  it('envia, lista, mostra e reutiliza as imagens do blog', async () => {
+    const { conectar, chamar, mcp } = await preparar();
+    const { access_token } = await conectar();
+    const enviar = async (bytes: Buffer) =>
+      chamar(access_token, 'enviar_imagem', { base64: bytes.toString('base64') });
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]);
+    const usada = JSON.parse((await enviar(jpeg)).texto) as { id: number; url: string };
+    const solta = JSON.parse((await enviar(Buffer.from('GIF89a...'))).texto) as { id: number };
+    expect(JSON.parse((await enviar(jpeg)).texto)).toEqual(usada);
+    expect(await enviar(Buffer.from('<svg onload="alert(1)">'))).toMatchObject({ erro: true });
+
+    const criado = await chamar(access_token, 'criar_post', {
+      titulo: 'Artigo com imagem',
+      slug: '',
+      resumo: '',
+      conteudo: `![Um gráfico](${usada.url})`,
+      tags: [],
+      capaId: usada.id,
+    });
+    const post = JSON.parse(criado.texto) as { id: number };
+    const listar = async (filtro: object = {}) =>
+      JSON.parse((await chamar(access_token, 'listar_imagens', filtro)).texto) as { id: number }[];
+    expect((await listar()).map((i) => i.id)).toEqual([solta.id, usada.id]);
+    expect((await listar({ postId: post.id })).map((i) => i.id)).toEqual([usada.id]);
+    expect((await listar({ semUso: true })).map((i) => i.id)).toEqual([solta.id]);
+
+    const r = await mcp(access_token, 'tools/call', {
+      name: 'ver_imagem',
+      arguments: { id: usada.id },
+    });
+    const [imagem, sobre] = r.json<{
+      result: { content: { type: string; mimeType?: string; data?: string; text?: string }[] };
+    }>().result.content;
+    expect(imagem).toEqual({
+      type: 'image',
+      mimeType: 'image/jpeg',
+      data: jpeg.toString('base64'),
+    });
+    expect(JSON.parse(sobre!.text!)).toMatchObject({
+      url: usada.url,
+      posts: [{ id: post.id, status: 'rascunho', naCapa: true, noTexto: true }],
+    });
+    expect(await chamar(access_token, 'ver_imagem', { id: 999 })).toMatchObject({ erro: true });
+  });
+
+  it('aceita uma imagem no tamanho máximo, e quem só lê não envia', async () => {
+    const { conectar, chamar, mcp } = await preparar();
+    const leitor = await conectar(ORG, 'ler');
+    const editor = await conectar();
+    const maxima = Buffer.alloc(MAXIMO_IMAGEM_MB * 1024 * 1024);
+    maxima.set([0xff, 0xd8, 0xff]);
+    const base64 = maxima.toString('base64');
+    expect((await chamar(editor.access_token, 'enviar_imagem', { base64 })).erro).toBeFalsy();
+    // Without access, the answer comes before the body is read.
+    expect((await mcp('invalido', 'tools/call', { base64: base64.repeat(2) })).statusCode).toBe(
+      401,
+    );
+    expect((await chamar(leitor.access_token, 'enviar_imagem', { base64: 'AAAA' })).erro).toBe(
+      true,
+    );
+    expect(JSON.parse((await chamar(leitor.access_token, 'listar_imagens')).texto)).toHaveLength(1);
   });
 
   it('cuida dos sprites e da imagem de compartilhamento do artigo', async () => {

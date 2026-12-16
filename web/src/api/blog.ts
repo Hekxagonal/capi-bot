@@ -2,6 +2,7 @@ import type {
   DadosPost,
   DadosPreviaPost,
   ImagemEnviada,
+  ImagemGuardada,
   PaginaPosts,
   Post,
   StatusPost,
@@ -73,6 +74,13 @@ export const usePublicar = (publicar: boolean) =>
 
 export const useExcluirPost = () =>
   useAcao((id: number) => pedir(`/api/blog/posts/${id}`, 'DELETE'), 'Artigo excluído.');
+
+export const useImagens = (ligada = true) =>
+  useQuery({
+    queryKey: ['blog', 'imagens'],
+    queryFn: () => pedir<ImagemGuardada[]>('/api/blog/imagens'),
+    enabled: ligada,
+  });
 
 /** The image goes as the body, with its own type. */
 export async function enviarImagem(arquivo: File): Promise<ImagemEnviada> {

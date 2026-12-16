@@ -24,6 +24,7 @@ import {
 } from '../api/sprites';
 import { usePodeEditar } from '../api/sessao';
 import { dataHora } from '../datas';
+import { tamanhoDoArquivo } from '../formatos';
 
 const MAXIMO_BYTES = MAXIMO_SPRITE_MB * 1024 * 1024;
 
@@ -32,11 +33,6 @@ export const xadrez = (cor: string): CSSProperties => ({
   backgroundImage: `repeating-conic-gradient(${cor} 0% 25%, transparent 0% 50%)`,
   backgroundSize: '16px 16px',
 });
-
-const tamanho = (bytes: number) =>
-  bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
 function CartaoDoSprite({ sprite, podeEditar }: { sprite: Sprite; podeEditar: boolean }) {
   const { token } = theme.useToken();
@@ -84,7 +80,7 @@ function CartaoDoSprite({ sprite, podeEditar }: { sprite: Sprite; podeEditar: bo
           {sprite.nome}
         </Typography.Text>
         <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>
-          {sprite.largura} × {sprite.altura} px · {tamanho(sprite.tamanho)}
+          {sprite.largura} × {sprite.altura} px · {tamanhoDoArquivo(sprite.tamanho)}
           <br />
           {sprite.posts === 0
             ? 'Nenhum artigo escolheu este sprite'

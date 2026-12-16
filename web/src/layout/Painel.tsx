@@ -19,6 +19,7 @@ import {
   LuFileText,
   LuHistory,
   LuImage,
+  LuImages,
   LuLayoutDashboard,
   LuListChecks,
   LuMessageSquareText,
@@ -91,6 +92,12 @@ const PAGINAS = [
     nome: 'Prompts',
     icone: <LuMessageSquareText />,
     Pagina: lazy(() => import('../pages/Prompts')),
+  },
+  {
+    caminho: '/imagens',
+    nome: 'Imagens',
+    icone: <LuImages />,
+    Pagina: lazy(() => import('../pages/Imagens')),
   },
   {
     caminho: '/sprites',

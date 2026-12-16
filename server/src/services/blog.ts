@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
 import {
+  hashDaImagem,
+  imagensDoTexto,
   MAXIMO_IMAGEM_MB,
   slugificar,
   TIPOS_IMAGEM,
   type DadosPost,
   type FiltroPosts,
   type ImagemEnviada,
+  type ImagemGuardada,
   type PaginaPosts,
   type Post,
+  type PostDaImagem,
   type ResumoPost,
   type StatusPost,
   type TagComContagem,
@@ -378,6 +382,58 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
         .returning({ id: imagens.id })
         .get();
       return { id: salva.id, url: urlImagem(hash, tipo) };
+    },
+
+    /** Newest first, each one with the posts that use it. */
+    listarImagens(): ImagemGuardada[] {
+      const daCapa = new Map<number, PostDaImagem[]>();
+      const doTexto = new Map<string, PostDaImagem[]>();
+      const juntar = <C>(mapa: Map<C, PostDaImagem[]>, chave: C, post: PostDaImagem) =>
+        mapa.set(chave, [...(mapa.get(chave) ?? []), post]);
+      const artigos = db
+        .select({
+          id: posts.id,
+          titulo: posts.titulo,
+          status: posts.status,
+          capaId: posts.capaId,
+          conteudo: posts.conteudo,
+        })
+        .from(posts)
+        .orderBy(desc(posts.atualizadoEm), desc(posts.id))
+        .all();
+      for (const { capaId, conteudo, ...post } of artigos) {
+        if (capaId) juntar(daCapa, capaId, { ...post, naCapa: true, noTexto: false });
+        for (const url of imagensDoTexto(conteudo)) {
+          const hash = hashDaImagem(url);
+          if (hash) juntar(doTexto, hash, { ...post, naCapa: false, noTexto: true });
+        }
+      }
+      return db
+        .select({
+          id: imagens.id,
+          hash: imagens.hash,
+          tipo: imagens.tipo,
+          tamanho: imagens.tamanho,
+          criadoEm: imagens.criadoEm,
+        })
+        .from(imagens)
+        .orderBy(desc(imagens.id))
+        .all()
+        .map(({ id, hash, tipo, tamanho, criadoEm }) => {
+          const usos = new Map<number, PostDaImagem>();
+          for (const uso of [...(daCapa.get(id) ?? []), ...(doTexto.get(hash) ?? [])]) {
+            const outro = usos.get(uso.id);
+            usos.set(uso.id, outro ? { ...outro, noTexto: true } : uso);
+          }
+          return {
+            id,
+            url: urlImagem(hash, tipo),
+            tipo,
+            tamanho,
+            criadoEm: criadoEm.toISOString(),
+            posts: [...usos.values()],
+          };
+        });
     },
 
     imagem(arquivo: string): { tipo: TipoImagem; dados: Buffer } | null {

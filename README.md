@@ -203,6 +203,12 @@ O trecho que aparece no artigo. Sem nada aqui, aparece o começo do prompt.
 ```
 ````
 
+## Imagens do blog
+
+No editor de um artigo, o botão **Adicionar imagem** envia arquivos novos ou reutiliza uma imagem já enviada, no ponto em que está o cursor. Também dá para colar ou arrastar para o texto. A capa usa a mesma escolha. O cartão **Imagens** do editor lista as que o artigo usa agora e avisa quando uma é de outro site, porque o navegador não a mostra no artigo.
+
+A página **Imagens** do painel lista todas as enviadas. Um clique abre a imagem e mostra os artigos que a usam, na capa ou no texto, inclusive os rascunhos. A mesma imagem enviada duas vezes é guardada uma vez só. Os agentes fazem o mesmo com `listar_imagens`, `ver_imagem` e `enviar_imagem`.
+
 ## Sprites
 
 O repositório não traz nenhum desenho da capivara. Eles são enviados na página **Sprites** do painel, em PNG com fundo transparente, e ficam no banco.
@@ -238,7 +244,7 @@ O desenho do cenário fica em [`server/src/selos/`](server/src/selos/desenho.ts)
 
 ## Agentes (MCP)
 
-O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, prompts, sprites, capivara dos selos, novidades da Capi e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog e as imagens dele, prompts, sprites, capivara dos selos, novidades da Capi e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
 
 Para ligar um agente:
 

@@ -1,4 +1,10 @@
-import type { DadosPost, PaginaPosts, Post } from '@cbb/shared';
+import {
+  imagensDoTexto,
+  type DadosPost,
+  type ImagemGuardada,
+  type PaginaPosts,
+  type Post,
+} from '@cbb/shared';
 import { existsSync } from 'node:fs';
 import { pino } from 'pino';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -82,6 +88,26 @@ describe('regras do blog', () => {
   it('não deixa a busca mexer na sintaxe do FTS5', () => {
     expect(consultaDeBusca('função "OR" NEAR(a*')).toBe('"função"* "OR"* "NEAR"* "a"*');
     expect(consultaDeBusca('  !!  ')).toBeNull();
+  });
+
+  it('acha as imagens do texto, em Markdown e em HTML, fora do código', () => {
+    const guardada = `/api/publico/imagens/${'a'.repeat(64)}.png`;
+    const texto = [
+      '![um](https://a.com/1.png "título") e ![](<https://a.com/2.png>)',
+      "<p align=\"center\"><img width='10' src='https://a.com/3.png'></p>",
+      `[ver grande](https://painel.com${guardada})`,
+      `![de novo](${guardada})`,
+      '![repetida](https://a.com/1.png) `![exemplo](https://a.com/nao.png)`',
+      '```md\n![exemplo](https://a.com/nao.png)\n```',
+      '[um link](https://a.com/pagina)',
+    ].join('\n\n');
+    expect(imagensDoTexto(texto)).toEqual([
+      'https://a.com/1.png',
+      'https://a.com/2.png',
+      'https://a.com/3.png',
+      `https://painel.com${guardada}`,
+    ]);
+    expect(imagensDoTexto('')).toEqual([]);
   });
 
   it('calcula o tempo de leitura', () => {
@@ -319,5 +345,37 @@ describe('blog no painel', () => {
     expect((await enviar(ORG, PNG, 'image/svg+xml')).statusCode).toBe(415);
     const grande = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]);
     expect((await enviar(ORG, grande)).statusCode).toBe(413);
+  });
+
+  it('lista as imagens e os artigos que usam cada uma', async () => {
+    const { app, pedir, publicado } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
+    const salvar = (n: number) => app.blog.salvarImagem(Buffer.concat([PNG, Buffer.of(n)]), autor);
+    const [solta, capa, nosDois] = [salvar(1), salvar(2), salvar(3)] as const;
+    const caminho = new URL(nosDois.url).pathname;
+    const a = publicado({
+      titulo: 'Artigo A',
+      capaId: capa.id,
+      // The same image twice, with the address of another site: it is still one use.
+      conteudo: `![x](${nosDois.url})\n\n<img width="20" src="${caminho}">\n\n\`${solta.url}\``,
+    });
+    const b = app.blog.criar(
+      post({ titulo: 'Artigo B', capaId: nosDois.id, conteudo: `![](${nosDois.url})` }),
+      autor,
+    );
+    const r = await pedir('GET', '/api/blog/imagens', MOD);
+    const lista = r.json<ImagemGuardada[]>();
+    expect(lista.map((i) => i.id)).toEqual([nosDois.id, capa.id, solta.id]);
+    expect(lista[0]).toMatchObject({ url: nosDois.url, tipo: 'image/png', tamanho: 12 });
+    expect(lista[0]).not.toHaveProperty('dados');
+    expect(lista[0]!.posts).toHaveLength(2);
+    expect(lista[0]!.posts).toEqual(
+      expect.arrayContaining([
+        { id: a.id, titulo: 'Artigo A', status: 'publicado', naCapa: false, noTexto: true },
+        { id: b.id, titulo: 'Artigo B', status: 'rascunho', naCapa: true, noTexto: true },
+      ]),
+    );
+    expect(lista[1]!.posts).toMatchObject([{ id: a.id, naCapa: true, noTexto: false }]);
+    expect(lista[2]!.posts).toEqual([]);
+    expect((await pedir('GET', '/api/blog/imagens')).statusCode).toBe(401);
   });
 });

@@ -9,7 +9,6 @@ import {
   slugificar,
   slugSchema,
   STATUS_POST,
-  TIPOS_IMAGEM,
   tituloDaPrevia,
   type DadosPost,
   type Post,
@@ -18,6 +17,7 @@ import MDEditor, {
   commands,
   insertTextAtPosition,
   type ICommand,
+  type RefMDEditor,
   type TextAreaTextApi,
 } from '@uiw/react-md-editor';
 import {
@@ -42,11 +42,10 @@ import {
   theme,
   Typography,
 } from 'antd';
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type DragEvent, type Ref } from 'react';
 import { LuArrowLeft, LuFileUp, LuImagePlus, LuSquareTerminal } from 'react-icons/lu';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
-  enviarImagem,
   useExcluirPost,
   usePost,
   usePreviaPost,
@@ -58,71 +57,37 @@ import { usePodeEditar } from '../api/sessao';
 import { useSprites } from '../api/sprites';
 import { useAtrasado } from '../atrasado';
 import { dataHora } from '../datas';
+import { arquivosDeImagem, escolherArquivos, paraMarkdown, useEnvioDeImagens } from '../imagens';
 import { lerMarkdown } from '../markdown';
 import { TextoDoArtigo } from '../publico/TextoDoArtigo';
 import { regra } from '../regra';
 import { corDoStatus } from '../status';
 import { useTema } from '../tema';
+import { EscolhaDaImagem } from './EscolhaDaImagem';
 import { EscolhaDoPrompt } from './EscolhaDoPrompt';
 import { EscolhaDoSprite } from './EscolhaDoSprite';
-
-const ACEITAS = Object.keys(TIPOS_IMAGEM).join(',');
-const MAXIMO_BYTES = MAXIMO_IMAGEM_MB * 1024 * 1024;
+import { ImagensDoArtigo } from './ImagensDoArtigo';
 
 type Campos = Omit<DadosPost, 'capaId' | 'spriteId' | 'corFundo'>;
-
-function escolherArquivos(aceitar: string, multiplos: boolean): Promise<File[]> {
-  return new Promise((resolver) => {
-    const entrada = document.createElement('input');
-    entrada.type = 'file';
-    entrada.accept = aceitar;
-    entrada.multiple = multiplos;
-    entrada.onchange = () => resolver([...(entrada.files ?? [])]);
-    entrada.click();
-  });
-}
-
-function useEnvioDeImagens() {
-  const { message } = App.useApp();
-  const [enviando, setEnviando] = useState(0);
-
-  /** Uploads the images and returns the markdown for them, one per line. */
-  async function enviar(arquivos: File[]): Promise<string> {
-    const linhas: string[] = [];
-    for (const arquivo of arquivos) {
-      if (!(arquivo.type in TIPOS_IMAGEM)) {
-        void message.error(`${arquivo.name}: envie PNG, JPEG, GIF ou WebP.`);
-        continue;
-      }
-      if (arquivo.size > MAXIMO_BYTES) {
-        void message.error(`${arquivo.name}: a imagem passa de ${MAXIMO_IMAGEM_MB} MB.`);
-        continue;
-      }
-      setEnviando((n) => n + 1);
-      try {
-        const { url } = await enviarImagem(arquivo);
-        const alt = arquivo.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '') || 'imagem';
-        linhas.push(`![${alt}](${url})`);
-      } catch (erro) {
-        void message.error(erro instanceof Error ? erro.message : 'Falha no envio da imagem.');
-      } finally {
-        setEnviando((n) => n - 1);
-      }
-    }
-    // Blank lines around, so the image never sticks to the paragraph at the cursor.
-    return linhas.length ? `\n\n${linhas.join('\n\n')}\n\n` : '';
-  }
-  return { enviar, enviando: enviando > 0 };
-}
 
 interface PropsEditor {
   value?: string;
   onChange?: (valor: string) => void;
   podeEditar: boolean;
+  editor: Ref<RefMDEditor>;
+  aoFocar: () => void;
+  aoPedirImagem: () => void;
 }
 
 /** Markdown with preview. Images can be pasted, dropped or picked in the toolbar. */
-function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
+function EditorMarkdown({
+  value,
+  onChange,
+  podeEditar,
+  editor,
+  aoFocar,
+  aoPedirImagem,
+}: PropsEditor) {
   const { escuro } = useTema();
   const { enviar, enviando } = useEnvioDeImagens();
 
@@ -143,12 +108,8 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
     name: 'image',
     keyCommand: 'image',
     icon: <LuImagePlus size={12} />,
-    buttonProps: { 'aria-label': 'Enviar imagem', title: 'Enviar imagem' },
-    execute: (_estado, api) => {
-      void escolherArquivos(ACEITAS, true)
-        .then(enviar)
-        .then((md) => md && api.replaceSelection(md));
-    },
+    buttonProps: { 'aria-label': 'Adicionar imagem', title: 'Adicionar imagem' },
+    execute: aoPedirImagem,
   };
   const barra = commands
     .getCommands()
@@ -156,15 +117,14 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
     .filter((c) => c.name !== 'comment');
 
   async function colar(arquivos: File[], area: HTMLTextAreaElement) {
-    const md = await enviar(arquivos);
-    if (md) insertTextAtPosition(area, md);
+    const enviadas = await enviar(arquivos);
+    if (enviadas.length) insertTextAtPosition(area, paraMarkdown(enviadas));
   }
-  const imagensDe = (lista: DataTransfer) =>
-    [...lista.files].filter((f) => f.type.startsWith('image/'));
 
   return (
     <Flex vertical gap={4} data-color-mode={escuro ? 'dark' : 'light'}>
       <MDEditor
+        ref={editor}
         value={value}
         onChange={(v) => onChange?.(v ?? '')}
         height={600}
@@ -182,14 +142,15 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
         textareaProps={{
           'aria-label': 'Conteúdo do artigo',
           placeholder: 'Escreva em markdown. Cole ou arraste imagens aqui.',
+          onFocus: aoFocar,
           onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => {
-            const imagens = imagensDe(e.clipboardData);
+            const imagens = arquivosDeImagem(e.clipboardData);
             if (!imagens.length) return;
             e.preventDefault();
             void colar(imagens, e.currentTarget);
           },
           onDrop: (e: DragEvent<HTMLTextAreaElement>) => {
-            const imagens = imagensDe(e.dataTransfer);
+            const imagens = arquivosDeImagem(e.dataTransfer);
             if (!imagens.length) return;
             e.preventDefault();
             void colar(imagens, e.currentTarget);
@@ -207,53 +168,6 @@ function EditorMarkdown({ value, onChange, podeEditar }: PropsEditor) {
           ? 'Enviando imagem…'
           : `Imagens PNG, JPEG, GIF ou WebP até ${MAXIMO_IMAGEM_MB} MB. Aceita HTML simples, como no GitHub.`}
       </Typography.Text>
-    </Flex>
-  );
-}
-
-interface PropsCapa {
-  url: string | null;
-  podeEditar: boolean;
-  aoMudar: (capa: { id: number; url: string } | null) => void;
-}
-
-function Capa({ url, podeEditar, aoMudar }: PropsCapa) {
-  const { enviar, enviando } = useEnvioDeImagens();
-  const { message } = App.useApp();
-
-  async function escolher() {
-    const [arquivo] = await escolherArquivos(ACEITAS, false);
-    if (!arquivo) return;
-    if (!(arquivo.type in TIPOS_IMAGEM) || arquivo.size > MAXIMO_BYTES) {
-      await enviar([arquivo]); // shows the reason
-      return;
-    }
-    try {
-      aoMudar(await enviarImagem(arquivo));
-    } catch (erro) {
-      void message.error(erro instanceof Error ? erro.message : 'Falha no envio da imagem.');
-    }
-  }
-
-  return (
-    <Flex vertical gap="small">
-      {url ? (
-        <Image src={url} alt="Capa do artigo" style={{ borderRadius: 8 }} />
-      ) : (
-        <Typography.Text type="secondary">Sem capa.</Typography.Text>
-      )}
-      {podeEditar && (
-        <Space>
-          <Button size="small" loading={enviando} onClick={() => void escolher()}>
-            {url ? 'Trocar capa' : 'Enviar capa'}
-          </Button>
-          {url && (
-            <Button size="small" onClick={() => aoMudar(null)}>
-              Remover
-            </Button>
-          )}
-        </Space>
-      )}
     </Flex>
   );
 }
@@ -351,12 +265,16 @@ function Formulario({ post }: { post: Post | null }) {
   const titulo = Form.useWatch('titulo', form) ?? '';
   const resumo = Form.useWatch('resumo', form) ?? '';
   const slug = Form.useWatch('slug', form) ?? '';
+  const conteudo = Form.useWatch('conteudo', form) ?? '';
   const [capa, setCapa] = useState(
     post?.capaId && post.capaUrl ? { id: post.capaId, url: post.capaUrl } : null,
   );
   const [spriteId, setSpriteId] = useState(post?.spriteId ?? null);
   const [corFundo, setCorFundo] = useState(post?.corFundo ?? COR_DE_FUNDO_PADRAO);
   const [escolhendoSprite, setEscolhendoSprite] = useState(false);
+  const [imagemPara, setImagemPara] = useState<'texto' | 'capa' | null>(null);
+  const editor = useRef<RefMDEditor>(null);
+  const temCursor = useRef(false);
   const [alterado, setAlterado] = useState(false);
   const salvar = useSalvarPost();
   const publicar = usePublicar(true);
@@ -365,7 +283,7 @@ function Formulario({ post }: { post: Post | null }) {
   const tags = useTagsBlog().data ?? [];
   const salvando = useRef(false);
 
-  const mudar = (novo: typeof capa) => {
+  const mudarCapa = (novo: typeof capa) => {
     setCapa(novo);
     setAlterado(true);
   };
@@ -508,7 +426,14 @@ function Formulario({ post }: { post: Post | null }) {
               />
             </Form.Item>
             <Form.Item name="conteudo" style={{ marginBottom: 0 }}>
-              <EditorMarkdown podeEditar={podeEditar} />
+              <EditorMarkdown
+                podeEditar={podeEditar}
+                editor={editor}
+                aoFocar={() => {
+                  temCursor.current = true;
+                }}
+                aoPedirImagem={() => setImagemPara('texto')}
+              />
             </Form.Item>
           </Card>
         </Col>
@@ -553,7 +478,25 @@ function Formulario({ post }: { post: Post | null }) {
               />
             </Form.Item>
             <Form.Item label="Capa">
-              <Capa url={capa?.url ?? null} podeEditar={podeEditar} aoMudar={mudar} />
+              <Flex vertical gap="small">
+                {capa ? (
+                  <Image src={capa.url} alt="Capa do artigo" style={{ borderRadius: 8 }} />
+                ) : (
+                  <Typography.Text type="secondary">Sem capa.</Typography.Text>
+                )}
+                {podeEditar && (
+                  <Space>
+                    <Button size="small" onClick={() => setImagemPara('capa')}>
+                      {capa ? 'Trocar capa' : 'Escolher capa'}
+                    </Button>
+                    {capa && (
+                      <Button size="small" onClick={() => mudarCapa(null)}>
+                        Remover
+                      </Button>
+                    )}
+                  </Space>
+                )}
+              </Flex>
             </Form.Item>
             {post && (
               <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
@@ -571,6 +514,13 @@ function Formulario({ post }: { post: Post | null }) {
               </Typography.Paragraph>
             )}
           </Card>
+          <ImagensDoArtigo
+            postId={post?.id ?? null}
+            conteudo={conteudo}
+            capaUrl={capa?.url ?? null}
+            podeEditar={podeEditar}
+            aoAdicionar={() => setImagemPara('texto')}
+          />
           <Card
             title={
               <Flex justify="space-between" align="center" gap="small" wrap>
@@ -611,6 +561,25 @@ function Formulario({ post }: { post: Post | null }) {
               publicado={status === 'publicado'}
             />
           </Card>
+          <EscolhaDaImagem
+            titulo="Adicionar imagem"
+            multiplas
+            aberto={imagemPara === 'texto'}
+            aoFechar={() => setImagemPara(null)}
+            // It goes in where the cursor was, or at the end when nobody clicked on the text yet.
+            aoEscolher={(imagens) => {
+              const area = editor.current?.textarea;
+              if (!area) return;
+              if (!temCursor.current) area.setSelectionRange(area.value.length, area.value.length);
+              insertTextAtPosition(area, paraMarkdown(imagens));
+            }}
+          />
+          <EscolhaDaImagem
+            titulo="Capa do artigo"
+            aberto={imagemPara === 'capa'}
+            aoFechar={() => setImagemPara(null)}
+            aoEscolher={([imagem]) => imagem && mudarCapa({ id: imagem.id, url: imagem.url })}
+          />
           <Modal
             title="Alterar Sprite"
             open={escolhendoSprite}
