@@ -4,7 +4,7 @@ Bot do Discord e painel web da **Claude Builders Brasil**, comunidade independen
 
 - Responde perguntas em #pergunte-ao-bot (menção ou `/pergunta`), cada uma no seu tópico.
 - Para responder, procura artigos do blog e prompts publicados, confere quem tem selo e consulta a documentação e as notas de versão oficiais da Anthropic. São até 4 consultas por pergunta, e o custo de todas entra no teto diário.
-- Publica em #atualizações, às 10h, um resumo em português das novidades oficiais do Claude, e conta ali o que mudou no próprio bot.
+- Publica em #atualizações, às segundas às 10h, um resumo em português das novidades oficiais do Claude, e conta ali o que mudou no próprio bot.
 - Dá boas-vindas e o cargo Membro a quem entra, pergunta o nível em programação, cria eventos e envia lembretes.
 - Controla o custo da API: limites por pessoa, teto diário em US$ e cache de prompt.
 - Tem um painel para a Organização acompanhar o uso e mudar limites, textos e eventos.
@@ -238,7 +238,7 @@ O desenho do cenário fica em [`server/src/selos/`](server/src/selos/desenho.ts)
 
 ## Agentes (MCP)
 
-O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, prompts, sprites, capivara dos selos e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
+O painel tem um servidor [MCP](https://modelcontextprotocol.io) em `PUBLIC_URL/mcp`, para um agente como o Claude consultar e ajudar a cuidar do bot: uso e custo, membros e níveis, eventos, limites, textos, moderação, blog, prompts, sprites, capivara dos selos, novidades da Capi e auditoria. O endereço pronto para copiar fica na página **Agentes** do painel.
 
 Para ligar um agente:
 
@@ -303,7 +303,7 @@ Os limites abaixo são só o valor inicial. Depois que alguém salva no painel, 
 
 O prompt do sistema, as boas-vindas e a base de conhecimento começam com os arquivos de `server/prompts` e `server/knowledge`. Depois do primeiro início, edite pelo painel, em **Conteúdo**.
 
-As novidades do próprio bot ficam em `server/knowledge/novidades-da-capi.yaml`. Acrescente um item e publique a versão: ao ligar, o bot manda o texto em #atualizações, uma vez só. O resumo das novidades do Claude é escrito pelo modelo, conta no teto diário e não sai em dia sem novidade.
+As novidades do próprio bot são enviadas pelo MCP: a ferramenta `publicar_novidade_capi` publica na hora em #atualizações. O resumo das novidades do Claude é escrito pelo modelo, conta no teto diário e não sai em semana sem novidade. Se falhar, o bot tenta de novo no dia seguinte, às 10h, até sexta; depois disso, pula a semana.
 
 ## Segurança
 

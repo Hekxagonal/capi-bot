@@ -122,6 +122,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const novidades = criarNovidades();
   const atualizacoes = criarAtualizacoes({
     db,
+    auditoria,
     ativo: Boolean(env.CANAL_ATUALIZACOES_ID),
     novidades,
     documentacao,

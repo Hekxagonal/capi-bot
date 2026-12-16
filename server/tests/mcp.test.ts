@@ -18,6 +18,7 @@ const VERIFICADOR = 'v'.repeat(64);
 const DESAFIO = createHash('sha256').update(VERIFICADOR).digest('base64url');
 const logger = pino({ enabled: false });
 let cargos: Record<string, string[]>;
+const publicarAtualizacao = vi.fn(async () => {});
 
 async function preparar(extra: object = {}) {
   const env = lerAmbiente({ ...envValido, ...extra });
@@ -28,7 +29,7 @@ async function preparar(extra: object = {}) {
     agenda: {} as never,
     moderacao: {} as never,
     membros: {} as never,
-    publicarAtualizacao: async () => {},
+    publicarAtualizacao,
   });
   const servidor = await criarServidorWeb(app, env, logger);
   const cookies = (id?: string): Record<string, string> =>
@@ -455,6 +456,21 @@ describe('ferramentas', () => {
     });
     expect(app.auditoria.listar(1).itens[0]).toMatchObject({
       acao: 'Mudou a capivara do selo',
+      origem: 'mcp',
+    });
+  });
+
+  it('publica a novidade da Capi na hora, com o nome de quem autorizou', async () => {
+    const { conectar, chamar, app } = await preparar({
+      CANAL_ATUALIZACOES_ID: '100000000000000016',
+    });
+    const { access_token } = await conectar();
+    publicarAtualizacao.mockClear();
+    const novidade = { titulo: 'Selos', texto: 'Agora eu consulto selos.' };
+    expect((await chamar(access_token, 'publicar_novidade_capi', novidade)).erro).toBe(false);
+    expect(publicarAtualizacao).toHaveBeenCalledOnce();
+    expect(app.auditoria.listar(1).itens[0]).toMatchObject({
+      acao: 'Publicou novidade da Capi',
       origem: 'mcp',
     });
   });

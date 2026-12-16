@@ -1,15 +1,14 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { inArray } from 'drizzle-orm';
-import { parse } from 'yaml';
+import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Candidata, Resumir } from '../claude/resumo';
 import { diaLocal } from '../datas';
 import type { Banco } from '../db';
 import { atualizacoes } from '../db/schema';
 import type { Logger } from '../logger';
-import { caminhoServidor } from '../paths';
+import type { Auditoria, Autor } from './auditoria';
 import type { Documentacao } from './documentacao';
+import { ErroDeUso } from './erro';
 import type { FonteDeNovidades, Novidades } from './novidades';
 
 export interface Atualizacao {
@@ -18,10 +17,14 @@ export interface Atualizacao {
   rodape?: string;
 }
 
-/** Older than this is no longer news: it also keeps the first run from posting years of notes. */
-const DIAS_DO_CLAUDE = 3;
-const DIAS_DA_CAPI = 14;
-const MAXIMO_CANDIDATAS = 40;
+const DIA = 86_400_000;
+const SEGUNDA = 1;
+const SEXTA = 5;
+/** Kept with what was already seen, so that a restart does not forget the postponed digest. */
+const ADIADO = 'resumo:adiado';
+const MAXIMO_CANDIDATAS = 120;
+/** Limit of Discord for the text of an embed. */
+const MAXIMO_MENSAGEM = 4_096;
 const MAXIMO_TEXTO = 700;
 const MAXIMO_VERSAO = 2_500;
 
@@ -31,22 +34,14 @@ const NOMES: Record<FonteDeNovidades, string> = {
   api: 'API e plataforma',
 };
 
-const capiSchema = z.array(
-  z.strictObject({
-    id: z.string().regex(/^[a-z0-9-]{3,60}$/),
-    data: z.iso.date(),
-    titulo: z.string().min(1).max(200),
-    texto: z.string().trim().min(1).max(3_500),
-  }),
-);
-export type NovidadeDaCapi = z.infer<typeof capiSchema>[number];
-
-export const lerNovidadesDaCapi = (
-  yaml = readFileSync(caminhoServidor('knowledge/novidades-da-capi.yaml'), 'utf8'),
-) => capiSchema.parse(parse(yaml));
+export const novidadeCapiSchema = z.object({
+  titulo: z.string().trim().min(1).max(120),
+  texto: z.string().trim().min(1).max(3_500),
+});
 
 interface Dependencias {
   db: Banco;
+  auditoria: Auditoria;
   /** False while the channel is not set: then nothing is read, paid for or posted. */
   ativo: boolean;
   novidades: Pick<Novidades, 'recentes'>;
@@ -57,7 +52,6 @@ interface Dependencias {
   publicar: (atualizacao: Atualizacao) => Promise<void>;
   avisar: (texto: string) => void;
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
-  daCapi?: () => NovidadeDaCapi[];
   agora?: () => Date;
 }
 
@@ -68,9 +62,10 @@ interface Nova extends Candidata {
 
 const impressao = (texto: string) => createHash('sha256').update(texto).digest('hex').slice(0, 16);
 
-/** Posts in the updates channel: a daily digest of the news of Claude, and the news of the bot. */
+/** Posts in the updates channel: a weekly digest of the news of Claude, and the news of the bot. */
 export function criarAtualizacoes({
   db,
+  auditoria,
   ativo,
   novidades,
   documentacao,
@@ -79,10 +74,15 @@ export function criarAtualizacoes({
   publicar,
   avisar,
   logger,
-  daCapi = lerNovidadesDaCapi,
   agora = () => new Date(),
 }: Dependencias) {
-  const limite = (dias: number) => diaLocal(new Date(agora().getTime() - dias * 86_400_000));
+  /** 0 is Sunday, in the time zone of the community. */
+  const diaDaSemana = () => new Date(diaLocal(agora())).getUTCDay();
+  /** Monday of the week before, even when the digest is late: nothing falls between two weeks. */
+  const inicioDoPeriodo = () =>
+    new Date(Date.parse(diaLocal(agora())) - (diaDaSemana() - SEGUNDA + 7) * DIA)
+      .toISOString()
+      .slice(0, 10);
 
   function naoVistas<T>(itens: T[], chave: (item: T) => string) {
     const vistas = new Set(
@@ -115,46 +115,54 @@ export function criarAtualizacoes({
     }
   }
 
-  /** Each source fails alone: what it has stays for the next day. */
   async function lerFonte(fonte: FonteDeNovidades): Promise<Nova[]> {
-    try {
-      const recentes = await novidades.recentes(fonte, limite(DIAS_DO_CLAUDE));
-      return recentes.flatMap(({ titulo, data, link, itens }): Nova[] => {
-        const base = { fonte: NOMES[fonte], data, link };
-        if (fonte === 'geral') return [{ ...base, titulo, texto: '', chave: link }];
-        if (fonte === 'claude_code') {
-          const mudancas = itens.filter((i) => !/^(\[?[\w -]+\]?:? )?(Fixed|Improved)\b/.test(i));
-          return [
-            {
-              ...base,
-              titulo: `Claude Code ${titulo}`,
-              texto: mudancas.join('\n').slice(0, MAXIMO_VERSAO),
-              chave: `claude_code:${titulo}`,
-            },
-          ];
-        }
-        return itens.map((item) => ({
-          ...base,
-          titulo: '',
-          texto: item,
-          chave: `api:${data}:${impressao(item)}`,
-        }));
-      });
-    } catch (err) {
-      logger.warn({ err, fonte }, 'Falha ao ler novidades para o resumo');
-      return [];
-    }
+    const recentes = await novidades.recentes(fonte, inicioDoPeriodo());
+    return recentes.flatMap(({ titulo, data, link, itens }): Nova[] => {
+      const base = { fonte: NOMES[fonte], data, link };
+      if (fonte === 'geral') return [{ ...base, titulo, texto: '', chave: link }];
+      if (fonte === 'claude_code') {
+        const mudancas = itens.filter((i) => !/^(\[?[\w -]+\]?:? )?(Fixed|Improved)\b/.test(i));
+        return [
+          {
+            ...base,
+            titulo: `Claude Code ${titulo}`,
+            texto: mudancas.join('\n').slice(0, MAXIMO_VERSAO),
+            chave: `claude_code:${titulo}`,
+          },
+        ];
+      }
+      return itens.map((item) => ({
+        ...base,
+        titulo: '',
+        texto: item,
+        chave: `api:${data}:${impressao(item)}`,
+      }));
+    });
   }
 
-  async function doClaude() {
-    if (!ativo) return;
-    if (!temOrcamento()) {
-      logger.warn('Resumo de novidades adiado: teto diário atingido');
-      return;
-    }
+  /**
+   * A source that fails postpones the digest. On the last try the others go out without it, or one
+   * source broken for good would end all the digests.
+   */
+  async function lerFontes(ultimaTentativa: boolean) {
     const lidas: Nova[] = [];
-    for (const fonte of ['geral', 'claude_code', 'api'] as const)
-      lidas.push(...(await lerFonte(fonte)));
+    const falhas: unknown[] = [];
+    const fontes = ['geral', 'claude_code', 'api'] as const;
+    for (const fonte of fontes) {
+      try {
+        lidas.push(...(await lerFonte(fonte)));
+      } catch (err) {
+        logger.warn({ err, fonte }, 'Falha ao ler novidades para o resumo');
+        falhas.push(err);
+      }
+    }
+    if (falhas.length && (!ultimaTentativa || falhas.length === fontes.length)) throw falhas[0];
+    return lidas;
+  }
+
+  async function resumirSemana(ultimaTentativa: boolean) {
+    if (!temOrcamento()) throw new Error('Teto diário atingido');
+    const lidas = await lerFontes(ultimaTentativa);
     const novas = naoVistas(lidas, (n) => n.chave).slice(0, MAXIMO_CANDIDATAS);
     if (!novas.length) return;
     for (const nova of novas) {
@@ -168,10 +176,14 @@ export function criarAtualizacoes({
       novas.map((n) => n.chave),
       destaques.length
         ? {
-            titulo: `Novidades do Claude · ${diaLocal(agora()).split('-').reverse().join('/')}`,
+            titulo: `Novidades da semana no Claude · ${diaLocal(agora()).split('-').reverse().join('/')}`,
             texto: destaques
               .map((d) => `**[${d.titulo}](${novas[d.indice]!.link})**\n${d.resumo}`)
-              .join('\n\n'),
+              // The most important come first: what does not fit is left out whole.
+              .reduce((texto, d) => {
+                const junto = texto ? `${texto}\n\n${d}` : d;
+                return junto.length > MAXIMO_MENSAGEM ? texto : junto;
+              }, ''),
             rodape: 'Resumo feito por IA a partir das notas oficiais. Confira os detalhes no link.',
           }
         : null,
@@ -179,28 +191,55 @@ export function criarAtualizacoes({
     logger.info({ novas: novas.length, destaques: destaques.length }, 'Resumo de novidades');
   }
 
-  async function daPropriaCapi() {
-    if (!ativo) return;
-    const recentes = daCapi().filter((n) => n.data >= limite(DIAS_DA_CAPI));
-    // The file has the newest first, and the channel reads from top to bottom.
-    for (const { id, titulo, texto } of naoVistas(recentes, (n) => `capi:${n.id}`).reverse()) {
-      await publicarUmaVez([`capi:${id}`], { titulo: `Novidade na Capi · ${titulo}`, texto });
-    }
-  }
-
-  /** Runs on a schedule, with no caller to catch the error. */
-  const seguro = (nome: string, tarefa: () => Promise<void>) => async () => {
-    try {
-      await tarefa();
-    } catch (err) {
-      logger.error({ err }, `Falha ao publicar ${nome}`);
-      avisar(`⚠️ Não consegui publicar ${nome} em #atualizações. Tento de novo na próxima vez.`);
-    }
-  };
-
   return {
-    doClaude: seguro('o resumo de novidades do Claude', doClaude),
-    daCapi: seguro('as novidades da Capi', daPropriaCapi),
+    /**
+     * Runs every weekday, with no caller to catch the error. The digest goes out on Monday; when it
+     * fails, the next day tries again, up to Friday. After that the week is left out.
+     */
+    async doClaude() {
+      const dia = diaDaSemana();
+      if (!ativo || dia < SEGUNDA || dia > SEXTA) return;
+      if (dia !== SEGUNDA && naoVistas([ADIADO], (c) => c).length) return;
+      // Written before trying: if the process stops in the middle, tomorrow tries again.
+      db.insert(atualizacoes)
+        .values({ chave: ADIADO, criadoEm: agora() })
+        .onConflictDoNothing()
+        .run();
+      const encerrar = () => db.delete(atualizacoes).where(eq(atualizacoes.chave, ADIADO)).run();
+      try {
+        await resumirSemana(dia === SEXTA);
+        encerrar();
+      } catch (err) {
+        logger.error({ err }, 'Falha ao publicar o resumo de novidades do Claude');
+        if (dia === SEXTA) encerrar();
+        avisar(
+          `⚠️ Não consegui publicar o resumo de novidades do Claude em #atualizações. ${
+            dia === SEXTA
+              ? 'Esta semana fica sem resumo, e volto na segunda-feira.'
+              : 'Tento de novo amanhã, às 10h.'
+          }`,
+        );
+      }
+    },
+
+    /** News of the bot itself, written by who published the version. Posted at once. */
+    async daCapi(dados: z.input<typeof novidadeCapiSchema>, autor: Autor) {
+      if (!ativo) throw new ErroDeUso('O canal de atualizações não está configurado.');
+      const { titulo, texto } = novidadeCapiSchema.parse(dados);
+      try {
+        await publicar({ titulo: `Novidade na Capi · ${titulo}`, texto });
+      } catch (err) {
+        logger.error({ err }, 'Falha ao publicar a novidade da Capi');
+        throw new ErroDeUso(
+          'O Discord não confirmou o envio. Confira o #atualizações antes de tentar de novo, para não repetir a mensagem.',
+        );
+      }
+      auditoria.registrar(autor, {
+        acao: 'Publicou novidade da Capi',
+        alvo: titulo,
+        depois: { titulo, texto },
+      });
+    },
   };
 }
 

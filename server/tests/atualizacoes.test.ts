@@ -4,13 +4,14 @@ import { codigoDa, criarResumo, type Candidata } from '../src/claude/resumo';
 import { configuracoesPadrao } from '../src/config';
 import { abrirBanco } from '../src/db';
 import { criarLimites } from '../src/limits/limites';
-import { criarAtualizacoes, lerNovidadesDaCapi } from '../src/services/atualizacoes';
+import { criarAtualizacoes } from '../src/services/atualizacoes';
 import { criarAuditoria } from '../src/services/auditoria';
 import type { Novidade } from '../src/services/novidades';
 import { criarUso } from '../src/services/uso';
 import { ambienteDeTeste } from './ambiente';
 
-const HOJE = new Date('2026-12-15T13:00:00Z');
+/** The days of one week, at 10 am in São Paulo. The 14th is a Monday. */
+const dia = (n: number) => new Date(`2026-12-${n}T13:00:00Z`);
 const nova = (extra: Partial<Novidade>): Novidade => ({
   titulo: 'Voice',
   data: '2026-12-15',
@@ -32,13 +33,12 @@ function preparar({ ativo = true, orcamento = true } = {}) {
   );
   const publicar = vi.fn(async (_: { titulo: string; texto: string }) => {});
   const avisar = vi.fn();
-  const daCapi = vi.fn(() => [
-    { id: 'segunda', data: '2026-12-14', titulo: 'Segunda', texto: 'b' },
-    { id: 'primeira', data: '2026-12-10', titulo: 'Primeira', texto: 'a' },
-    { id: 'velha', data: '2026-11-01', titulo: 'Velha', texto: 'x' },
-  ]);
+  const registrar = vi.fn();
+  let agora = dia(14);
+  const irPara = (n: number) => (agora = dia(n));
   const servico = criarAtualizacoes({
     db,
+    auditoria: { registrar } as never,
     ativo,
     novidades: { recentes },
     documentacao: {
@@ -49,16 +49,15 @@ function preparar({ ativo = true, orcamento = true } = {}) {
     publicar,
     avisar,
     logger: pino({ enabled: false }),
-    daCapi,
-    agora: () => HOJE,
+    agora: () => agora,
   });
-  return { ...servico, fontes, recentes, resumir, publicar, avisar };
+  return { ...servico, irPara, registrar, fontes, recentes, resumir, publicar, avisar };
 }
 
 describe('novidades do Claude', () => {
   it('junta as fontes em uma mensagem, com o link oficial de cada destaque', async () => {
     const { doClaude, fontes, resumir, publicar } = preparar();
-    fontes.geral = [nova({}), nova({ data: '2026-12-01', link: 'https://claude.com/velha' })];
+    fontes.geral = [nova({}), nova({ data: '2026-12-06', link: 'https://claude.com/velha' })];
     fontes.claude_code = [
       nova({
         titulo: '2.1.348',
@@ -77,82 +76,156 @@ describe('novidades do Claude', () => {
     ]);
     expect(publicar).toHaveBeenCalledOnce();
     const { titulo, texto } = publicar.mock.lastCall![0];
-    expect(titulo).toBe('Novidades do Claude · 15/12/2026');
+    expect(titulo).toBe('Novidades da semana no Claude · 14/12/2026');
     expect(texto).toContain('**[T1](https://code.claude.com/c#2-1-348)**\nR');
   });
 
-  it('não repete o que já saiu, e não gasta quando não há nada novo', async () => {
-    const { doClaude, fontes, resumir, publicar } = preparar();
+  it('sai uma vez por semana, e não repete o que já saiu', async () => {
+    const { doClaude, irPara, fontes, resumir, publicar } = preparar();
     fontes.geral = [nova({})];
     await doClaude();
-    await doClaude();
-    expect(resumir).toHaveBeenCalledOnce();
     fontes.geral.push(nova({ link: 'https://claude.com/changelog/outra' }));
+    for (const n of [15, 16, 17, 18, 19, 20]) {
+      irPara(n);
+      await doClaude();
+    }
+    expect(publicar).toHaveBeenCalledOnce();
+    irPara(21);
     await doClaude();
     expect(resumir.mock.lastCall![0]).toHaveLength(1);
     expect(publicar).toHaveBeenCalledTimes(2);
   });
 
-  it('sem destaque nenhum não publica, e não avalia de novo no dia seguinte', async () => {
-    const { doClaude, fontes, resumir, publicar } = preparar();
+  it('sem novidade ou sem destaque não publica, e só volta na outra semana', async () => {
+    const { doClaude, irPara, fontes, resumir, publicar, avisar } = preparar();
+    await doClaude();
+    expect(resumir).not.toHaveBeenCalled();
     fontes.geral = [nova({})];
     resumir.mockResolvedValue([]);
+    irPara(21);
     await doClaude();
+    irPara(22);
     await doClaude();
     expect(resumir).toHaveBeenCalledOnce();
     expect(publicar).not.toHaveBeenCalled();
+    expect(avisar).not.toHaveBeenCalled();
   });
 
-  it('se o resumo ou o Discord falhar, avisa a equipe e tenta de novo depois', async () => {
-    const { doClaude, fontes, resumir, publicar, avisar } = preparar();
-    fontes.geral = [nova({})];
+  it('se falhar, tenta no dia seguinte, com o mesmo período, e para quando conseguir', async () => {
+    const { doClaude, irPara, fontes, recentes, resumir, publicar, avisar } = preparar();
+    fontes.geral = [nova({ data: '2026-12-07' })];
     resumir.mockRejectedValueOnce(new Error('529'));
     await doClaude();
+    irPara(15);
     publicar.mockRejectedValueOnce(new Error('Missing Access'));
     await doClaude();
-    expect(avisar).toHaveBeenCalledTimes(2);
-    await doClaude();
-    expect(publicar).toHaveBeenCalledTimes(2);
-    expect(resumir).toHaveBeenCalledTimes(3);
-  });
-
-  it('uma fonte fora do ar não impede as outras, e sai depois que voltar', async () => {
-    const { doClaude, fontes, resumir, publicar } = preparar();
-    fontes.geral = [nova({})];
+    irPara(16);
     fontes.api = new Error('fora do ar');
     await doClaude();
-    expect(publicar).toHaveBeenCalledOnce();
-    fontes.api = [nova({ itens: ['Voltou'] })];
+    expect(avisar).toHaveBeenCalledTimes(3);
+    expect(avisar.mock.lastCall![0]).toContain('amanhã');
+    irPara(17);
+    fontes.api = [];
     await doClaude();
-    expect(resumir.mock.lastCall![0]).toMatchObject([{ texto: 'Voltou' }]);
+    irPara(18);
+    await doClaude();
+    expect(recentes.mock.calls.every(([, desde]) => desde === '2026-12-07')).toBe(true);
+    // Refused on the 15th, accepted on the 17th.
+    expect(publicar).toHaveBeenCalledTimes(2);
+    expect(avisar).toHaveBeenCalledTimes(3);
   });
 
-  it('sem canal ou sem orçamento, não lê, não gasta e não publica', async () => {
-    for (const opcoes of [{ ativo: false }, { orcamento: false }]) {
-      const { doClaude, fontes, recentes, resumir } = preparar(opcoes);
-      fontes.geral = [nova({})];
+  it('se falhar até sexta, ignora a semana e recomeça na segunda', async () => {
+    const { doClaude, irPara, fontes, resumir, publicar, avisar } = preparar();
+    fontes.geral = [nova({})];
+    resumir.mockRejectedValue(new Error('529'));
+    for (const n of [14, 15, 16, 17, 18, 19, 20]) {
+      irPara(n);
       await doClaude();
-      expect(recentes).not.toHaveBeenCalled();
-      expect(resumir).not.toHaveBeenCalled();
     }
+    expect(resumir).toHaveBeenCalledTimes(5);
+    expect(avisar.mock.lastCall![0]).toContain('segunda-feira');
+    resumir.mockResolvedValue([{ indice: 0, titulo: 'T', resumo: 'R' }]);
+    irPara(21);
+    await doClaude();
+    irPara(22);
+    await doClaude();
+    expect(publicar).toHaveBeenCalledOnce();
+  });
+
+  it('na sexta, sai com as fontes que responderam', async () => {
+    const { doClaude, irPara, fontes, publicar } = preparar();
+    fontes.geral = [nova({})];
+    fontes.api = new Error('fora do ar');
+    for (const n of [14, 15, 16, 17]) {
+      irPara(n);
+      await doClaude();
+    }
+    expect(publicar).not.toHaveBeenCalled();
+    irPara(18);
+    await doClaude();
+    expect(publicar).toHaveBeenCalledOnce();
+  });
+
+  it('ligado no meio da semana, espera a segunda', async () => {
+    const { doClaude, irPara, recentes } = preparar();
+    irPara(16);
+    await doClaude();
+    expect(recentes).not.toHaveBeenCalled();
+  });
+
+  it('não passa do tamanho que o Discord aceita nem corta um destaque', async () => {
+    const { doClaude, fontes, resumir, publicar } = preparar();
+    fontes.geral = [nova({})];
+    resumir.mockResolvedValue(
+      Array.from({ length: 12 }, () => ({ indice: 0, titulo: 'T', resumo: 'r'.repeat(420) })),
+    );
+    await doClaude();
+    const { texto } = publicar.mock.lastCall![0];
+    expect(texto.length).toBeLessThanOrEqual(4096);
+    expect(texto.endsWith('r'.repeat(420))).toBe(true);
+  });
+
+  it('sem canal não lê nada; sem orçamento, não gasta e adia', async () => {
+    const semCanal = preparar({ ativo: false });
+    await semCanal.doClaude();
+    expect(semCanal.recentes).not.toHaveBeenCalled();
+    expect(semCanal.avisar).not.toHaveBeenCalled();
+    const semOrcamento = preparar({ orcamento: false });
+    await semOrcamento.doClaude();
+    expect(semOrcamento.resumir).not.toHaveBeenCalled();
+    expect(semOrcamento.avisar).toHaveBeenCalledOnce();
   });
 });
 
 describe('novidades da Capi', () => {
-  it('publica cada uma uma vez só, da mais antiga para a mais nova, e ignora as velhas', async () => {
-    const { daCapi, publicar } = preparar();
-    await daCapi();
-    await daCapi();
-    expect(publicar.mock.calls.map(([a]) => a.titulo)).toEqual([
-      'Novidade na Capi · Primeira',
-      'Novidade na Capi · Segunda',
-    ]);
+  const autor = { id: '1', nome: 'Ana', origem: 'mcp' as const };
+  const novidade = { titulo: 'Selos', texto: 'Agora eu consulto selos.' };
+
+  it('publica na hora e registra na auditoria', async () => {
+    const { daCapi, publicar, registrar } = preparar();
+    await daCapi(novidade, autor);
+    expect(publicar).toHaveBeenCalledExactlyOnceWith({
+      titulo: 'Novidade na Capi · Selos',
+      texto: novidade.texto,
+    });
+    expect(registrar).toHaveBeenCalledOnce();
   });
 
-  it('o arquivo do repositório é válido e não repete nenhum id', () => {
-    const ids = lerNovidadesDaCapi().map((n) => n.id);
-    expect(ids.length).toBeGreaterThan(0);
-    expect(new Set(ids).size).toBe(ids.length);
+  it('se o Discord falhar, conta a quem pediu e não registra como publicada', async () => {
+    const { daCapi, publicar, registrar } = preparar();
+    publicar.mockRejectedValueOnce(new Error('Missing Access'));
+    await expect(daCapi(novidade, autor)).rejects.toThrow('não confirmou');
+    expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it('recusa sem canal configurado e com texto vazio ou longo demais', async () => {
+    await expect(preparar({ ativo: false }).daCapi(novidade, autor)).rejects.toThrow('configurado');
+    const { daCapi, publicar } = preparar();
+    for (const texto of [' ', 'x'.repeat(3_501)]) {
+      await expect(daCapi({ ...novidade, texto }, autor)).rejects.toThrow();
+    }
+    expect(publicar).not.toHaveBeenCalled();
   });
 });
 
