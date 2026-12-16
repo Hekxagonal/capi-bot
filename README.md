@@ -3,7 +3,7 @@
 Bot do Discord e painel web da **Claude Builders Brasil**, comunidade independente em português para quem constrói com o Claude. Sem vínculo oficial com a Anthropic.
 
 - Responde perguntas em #pergunte-ao-bot (menção ou `/pergunta`), cada uma no seu tópico.
-- Para responder, procura artigos do blog e prompts publicados e confere quem tem selo. São até 3 consultas por pergunta, e o custo de todas entra no teto diário.
+- Para responder, procura artigos do blog e prompts publicados, confere quem tem selo e consulta a documentação e as notas de versão oficiais da Anthropic. São até 4 consultas por pergunta, e o custo de todas entra no teto diário.
 - Dá boas-vindas e o cargo Membro a quem entra, pergunta o nível em programação, cria eventos e envia lembretes.
 - Controla o custo da API: limites por pessoa, teto diário em US$ e cache de prompt.
 - Tem um painel para a Organização acompanhar o uso e mudar limites, textos e eventos.
@@ -321,7 +321,7 @@ Foi uma escolha consciente, para o script conseguir montar o servidor. Para o di
 
 - Todo comando e toda rota declaram quem pode usar, e uma única função decide. Sem declaração, é recusado.
 - O cargo é conferido de novo a cada ação, com cache de no máximo 60 segundos.
-- O Claude que responde no Discord só tem ferramentas de leitura, e só do que já é público no site: artigos e prompts publicados e selos. O texto que ele escreve nunca vira ação no servidor.
+- O Claude que responde no Discord só tem ferramentas de leitura, e só do que já é público: artigos e prompts publicados, selos e as páginas oficiais da Anthropic em `platform.claude.com`, `code.claude.com` e `claude.com/changelog`. O servidor precisa alcançar esses três endereços; se um deles não responder, a Capi diz que não conseguiu conferir. O texto que ele escreve nunca vira ação no servidor.
 - Nenhuma mensagem do bot consegue marcar `@everyone`, `@here` ou cargos.
 - Não existe função para apagar canais ou cargos, expulsar ou mudar cargos de membros. Suspender e banir só existem no painel (e para um agente que a Organização ligou com permissão de alterar), a partir de uma ocorrência, e nunca contra a equipe.
 - Um agente só entra pelo login de uma pessoa com cargo, nunca faz mais do que ela, e pode ser desconectado na página **Agentes**.

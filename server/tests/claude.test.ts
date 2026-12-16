@@ -69,7 +69,7 @@ describe('prompt', () => {
 
 describe('cliente do Claude', () => {
   const contexto = { usuario: 'ana', mencionados: [] };
-  const ferramentas = vi.fn(() => ({ texto: '{"resultados":[]}', achados: 0 }));
+  const ferramentas = vi.fn(async () => ({ texto: '{"resultados":[]}', achados: 0 }));
   const consulta = {
     content: [{ type: 'tool_use', id: 't1', name: 'buscar_conteudo', input: { termos: 'mcp' } }],
     stop_reason: 'tool_use',
@@ -110,6 +110,9 @@ describe('cliente do Claude', () => {
       'buscar_conteudo',
       'abrir_conteudo',
       'consultar_selo',
+      'buscar_documentacao',
+      'abrir_documentacao',
+      'ver_novidades',
     ]);
     expect(pedido).not.toHaveProperty('mcp_servers');
     expect(pedido).toMatchObject({ max_tokens: 600, thinking: { type: 'disabled' } });
@@ -133,17 +136,18 @@ describe('cliente do Claude', () => {
     });
   });
 
-  it('depois de 3 consultas, obriga o modelo a responder', async () => {
+  it('depois de 4 consultas, obriga o modelo a responder', async () => {
     const { claude, create } = preparar(consulta);
     const resposta = await claude('x', [], contexto);
     expect(pedidos(create).map(([p]) => p.tool_choice?.type)).toEqual([
       'auto',
       'auto',
       'auto',
+      'auto',
       'none',
     ]);
     expect(resposta).toMatchObject({ recusada: true });
-    expect(resposta.consultas).toHaveLength(3);
+    expect(resposta.consultas).toHaveLength(4);
   });
 
   it('quando falha no meio, informa o que já foi gasto', async () => {

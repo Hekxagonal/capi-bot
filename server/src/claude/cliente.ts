@@ -11,7 +11,7 @@ import {
 import { montarPrompt, type Mensagem } from './prompt';
 
 /** Lookups in one question. After them, the model has to answer with what it has. */
-export const MAXIMO_CONSULTAS = 3;
+export const MAXIMO_CONSULTAS = 4;
 
 export interface Consulta {
   ferramenta: string;
@@ -97,18 +97,18 @@ export function criarClaude({
 
     let resposta = await pedir();
     while (resposta.stop_reason === 'tool_use' && consultas.length < MAXIMO_CONSULTAS) {
-      const resultados = resposta.content
-        .filter((bloco) => bloco.type === 'tool_use')
-        .map(({ id, name, input }): Anthropic.ToolResultBlockParam => {
-          const { texto, achados } = ferramentas(name, input, contexto);
-          consultas.push({ ferramenta: name, achados });
-          return {
-            type: 'tool_result',
-            tool_use_id: id,
-            content: texto,
-            is_error: achados === null,
-          };
+      const resultados: Anthropic.ToolResultBlockParam[] = [];
+      for (const bloco of resposta.content) {
+        if (bloco.type !== 'tool_use') continue;
+        const { texto, achados } = await ferramentas(bloco.name, bloco.input, contexto);
+        consultas.push({ ferramenta: bloco.name, achados });
+        resultados.push({
+          type: 'tool_result',
+          tool_use_id: bloco.id,
+          content: texto,
+          is_error: achados === null,
         });
+      }
       messages.push(
         { role: 'assistant', content: resposta.content },
         { role: 'user', content: resultados },

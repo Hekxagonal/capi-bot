@@ -23,9 +23,11 @@ import { criarAuditoria } from './services/auditoria';
 import { criarBlog } from './services/blog';
 import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
+import { criarDocumentacao } from './services/documentacao';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
 import { criarModeracao, type ModeracaoDiscord } from './services/moderacao';
 import { criarRegistroDeNiveis } from './services/niveis';
+import { criarNovidades } from './services/novidades';
 import { criarPresets } from './services/presets';
 import { criarPrevias } from './services/previas';
 import { criarSelos } from './services/selos';
@@ -120,7 +122,14 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
       modelo: env.CLAUDE_MODEL,
       configuracoes: configuracoes.obter,
       conteudo: conteudo.paraPrompt,
-      ferramentas: criarFerramentas({ acervo: criarAcervo({ db, site }), selos, site }),
+      ferramentas: criarFerramentas({
+        acervo: criarAcervo({ db, site }),
+        selos,
+        documentacao: criarDocumentacao(),
+        novidades: criarNovidades(),
+        site,
+        logger,
+      }),
     }),
     canalId: env.CANAL_PERGUNTAS_ID,
     guildId: env.DISCORD_GUILD_ID,
