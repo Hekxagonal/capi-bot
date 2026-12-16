@@ -475,6 +475,15 @@ describe('ferramentas', () => {
     });
   });
 
+  it('verificar as atualizações é só do painel, nem com permissão de alterar', async () => {
+    const { conectar, chamar, ferramentas } = await preparar();
+    const { access_token } = await conectar();
+    expect((await ferramentas(access_token)).filter((n) => /verificar|atualizac/.test(n))).toEqual(
+      [],
+    );
+    expect((await chamar(access_token, 'verificar_atualizacoes')).erro).toBe(true);
+  });
+
   it('acesso só de leitura não vê nem chama as ferramentas que alteram', async () => {
     const { conectar, chamar, ferramentas, app } = await preparar();
     const { access_token, scope } = await conectar(ORG, 'ler');

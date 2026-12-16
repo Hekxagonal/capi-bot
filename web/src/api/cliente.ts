@@ -53,13 +53,16 @@ export async function pedirImagem(url: string, corpo: unknown): Promise<string> 
 export const AO_VIVO = { refetchInterval: 30_000 };
 
 /** A change: shows the result and refreshes every screen that may depend on it. */
-export function useAcao<T, R = unknown>(executar: (dados: T) => Promise<R>, sucesso: string) {
+export function useAcao<T, R = unknown>(
+  executar: (dados: T) => Promise<R>,
+  sucesso: string | ((resultado: R) => string),
+) {
   const { message } = App.useApp();
   const consultas = useQueryClient();
   return useMutation({
     mutationFn: executar,
-    onSuccess: async () => {
-      void message.success(sucesso);
+    onSuccess: async (resultado) => {
+      void message.success(typeof sucesso === 'string' ? sucesso : sucesso(resultado));
       await consultas.invalidateQueries();
     },
     onError: (erro) => void message.error(erro.message),

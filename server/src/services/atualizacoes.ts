@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
+import type { StatusAtualizacoes, VerificacaoAtualizacoes } from '@cbb/shared';
 import { eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Candidata, Resumir } from '../claude/resumo';
-import { diaLocal } from '../datas';
+import { diaLocal, inicioDoDia } from '../datas';
 import type { Banco } from '../db';
 import { atualizacoes } from '../db/schema';
 import type { Logger } from '../logger';
@@ -22,6 +23,9 @@ const SEGUNDA = 1;
 const SEXTA = 5;
 /** Kept with what was already seen, so that a restart does not forget the postponed digest. */
 const ADIADO = 'resumo:adiado';
+/** Holds when the last check that worked was. */
+const CONCLUIDO = 'resumo:concluido';
+const HORA = 10;
 const MAXIMO_CANDIDATAS = 120;
 /** Limit of Discord for the text of an embed. */
 const MAXIMO_MENSAGEM = 4_096;
@@ -78,9 +82,58 @@ export function criarAtualizacoes({
 }: Dependencias) {
   /** 0 is Sunday, in the time zone of the community. */
   const diaDaSemana = () => new Date(diaLocal(agora())).getUTCDay();
+  const obter = (chave: string) =>
+    db.select().from(atualizacoes).where(eq(atualizacoes.chave, chave)).get()?.criadoEm;
+  const apagar = (chave: string) =>
+    db.delete(atualizacoes).where(eq(atualizacoes.chave, chave)).run();
+  const gravar = (chave: string) =>
+    db
+      .insert(atualizacoes)
+      .values({ chave, criadoEm: agora() })
+      .onConflictDoUpdate({ target: atualizacoes.chave, set: { criadoEm: agora() } })
+      .run();
+
+  /** The hour of the digest, some days from today. */
+  const horarioEm = (dias: number) =>
+    new Date(inicioDoDia(agora(), -dias).getTime() + HORA * 3_600_000);
+
+  /** Days until the next automatic try: Monday, or the next weekday when it was postponed. */
+  function diasAteProxima() {
+    const adiado = Boolean(obter(ADIADO));
+    for (let dias = agora() < horarioEm(0) ? 0 : 1; ; dias++) {
+      const dia = (diaDaSemana() + dias) % 7;
+      if (dia === SEGUNDA || (adiado && dia > SEGUNDA && dia <= SEXTA)) return dias;
+    }
+  }
+
+  /** The digest of this week is done when it worked after the last Monday it was due. */
+  function emDia(ultima: Date | undefined) {
+    const desdeSegunda = (diaDaSemana() + 6) % 7;
+    const daSemana = horarioEm(-desdeSegunda);
+    return Boolean(ultima && ultima >= (agora() < daSemana ? horarioEm(-7) : daSemana));
+  }
+
+  function status(): StatusAtualizacoes {
+    const ultima = obter(CONCLUIDO);
+    const dias = diasAteProxima();
+    const naSemana = diaDaSemana() >= SEGUNDA && diaDaSemana() + dias <= SEXTA;
+    return {
+      ativo,
+      situacao: emDia(ultima)
+        ? 'atualizado'
+        : dias === 0
+          ? 'hoje'
+          : naSemana
+            ? 'nesta_semana'
+            : 'proxima_semana',
+      ultima: ultima?.toISOString() ?? null,
+      proxima: horarioEm(dias).toISOString(),
+    };
+  }
+
   /** Monday of the week before, even when the digest is late: nothing falls between two weeks. */
   const inicioDoPeriodo = () =>
-    new Date(Date.parse(diaLocal(agora())) - (diaDaSemana() - SEGUNDA + 7) * DIA)
+    new Date(Date.parse(diaLocal(agora())) - (((diaDaSemana() + 6) % 7) + 7) * DIA)
       .toISOString()
       .slice(0, 10);
 
@@ -160,11 +213,13 @@ export function criarAtualizacoes({
     return lidas;
   }
 
-  async function resumirSemana(ultimaTentativa: boolean) {
-    if (!temOrcamento()) throw new Error('Teto diário atingido');
+  async function resumirSemana(ultimaTentativa: boolean): Promise<number> {
+    if (!temOrcamento()) {
+      throw new ErroDeUso('O teto de gasto de hoje já foi atingido.');
+    }
     const lidas = await lerFontes(ultimaTentativa);
     const novas = naoVistas(lidas, (n) => n.chave).slice(0, MAXIMO_CANDIDATAS);
-    if (!novas.length) return;
+    if (!novas.length) return 0;
     for (const nova of novas) {
       if (nova.texto) continue;
       // The feed has only titles, and a title alone is easy to misunderstand.
@@ -189,9 +244,26 @@ export function criarAtualizacoes({
         : null,
     );
     logger.info({ novas: novas.length, destaques: destaques.length }, 'Resumo de novidades');
+    return destaques.length;
+  }
+
+  /** One check at a time: two together would post the same news twice. */
+  let emAndamento: Promise<number> | null = null;
+  async function verificar(ultimaTentativa: boolean) {
+    emAndamento = resumirSemana(ultimaTentativa);
+    try {
+      const destaques = await emAndamento;
+      gravar(CONCLUIDO);
+      apagar(ADIADO);
+      return destaques;
+    } finally {
+      emAndamento = null;
+    }
   }
 
   return {
+    status,
+
     /**
      * Runs every weekday, with no caller to catch the error. The digest goes out on Monday; when it
      * fails, the next day tries again, up to Friday. After that the week is left out.
@@ -199,19 +271,16 @@ export function criarAtualizacoes({
     async doClaude() {
       const dia = diaDaSemana();
       if (!ativo || dia < SEGUNDA || dia > SEXTA) return;
-      if (dia !== SEGUNDA && naoVistas([ADIADO], (c) => c).length) return;
+      // Someone pressed the button just before: when that one works, this one finds nothing new.
+      await emAndamento?.catch(() => {});
+      if (dia !== SEGUNDA && !obter(ADIADO)) return;
       // Written before trying: if the process stops in the middle, tomorrow tries again.
-      db.insert(atualizacoes)
-        .values({ chave: ADIADO, criadoEm: agora() })
-        .onConflictDoNothing()
-        .run();
-      const encerrar = () => db.delete(atualizacoes).where(eq(atualizacoes.chave, ADIADO)).run();
+      gravar(ADIADO);
       try {
-        await resumirSemana(dia === SEXTA);
-        encerrar();
+        await verificar(dia === SEXTA);
       } catch (err) {
         logger.error({ err }, 'Falha ao publicar o resumo de novidades do Claude');
-        if (dia === SEXTA) encerrar();
+        if (dia === SEXTA) apagar(ADIADO);
         avisar(
           `⚠️ Não consegui publicar o resumo de novidades do Claude em #atualizações. ${
             dia === SEXTA
@@ -220,6 +289,31 @@ export function criarAtualizacoes({
           }`,
         );
       }
+    },
+
+    /**
+     * The button of the dashboard. When it works, the week is done. When it fails, nothing changes:
+     * the automatic tries go on as they were.
+     */
+    async verificarAgora(autor: Autor): Promise<VerificacaoAtualizacoes> {
+      if (!ativo) throw new ErroDeUso('O canal de atualizações não está configurado.');
+      if (emAndamento) throw new ErroDeUso('Já existe uma verificação em andamento.');
+      let destaques: number;
+      try {
+        destaques = await verificar(false);
+      } catch (err) {
+        if (err instanceof ErroDeUso) throw err;
+        logger.error({ err }, 'Falha ao verificar as atualizações pelo painel');
+        throw new ErroDeUso(
+          'Não consegui verificar agora: uma das fontes, a API ou o Discord falhou. Confira o #atualizações antes de tentar de novo.',
+        );
+      }
+      auditoria.registrar(autor, {
+        acao: 'Verificou as atualizações da semana',
+        alvo: 'Novidades do Claude',
+        depois: { destaques },
+      });
+      return { destaques };
     },
 
     /** News of the bot itself, written by who published the version. Posted at once. */

@@ -81,6 +81,18 @@ describe('acesso ao painel', () => {
     agora.mockRestore();
   });
 
+  it('só a Organização verifica as atualizações; a Moderação liberada vê o status', async () => {
+    const { pedir } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
+    expect((await pedir('GET', '/api/atualizacoes', MOD)).json()).toMatchObject({ ativo: false });
+    const verificar = (quem?: string) => pedir('POST', '/api/atualizacoes/verificar', quem);
+    expect((await verificar()).statusCode).toBe(401);
+    expect((await verificar(MEMBRO)).statusCode).toBe(403);
+    expect((await verificar(MOD)).statusCode).toBe(403);
+    expect((await verificar(ORG)).json()).toMatchObject({
+      erro: 'O canal de atualizações não está configurado.',
+    });
+  });
+
   it('Moderação só lê, quando liberada', async () => {
     const { pedir, app } = await preparar({ PAINEL_MODERACAO_LEITURA: 'true' });
     expect((await pedir('GET', '/api/sessao', MOD)).json()).toMatchObject({ podeEditar: false });

@@ -6,6 +6,7 @@ import { useResumo } from '../api/uso';
 import { dataHora } from '../datas';
 import { dolar, numero } from '../formatos';
 import { useTema } from '../tema';
+import { AtualizacoesDaSemana } from './AtualizacoesDaSemana';
 
 export default function VisaoGeral() {
   const { data: resumo, isLoading } = useResumo();
@@ -46,6 +47,9 @@ export default function VisaoGeral() {
             {dolar(resumo?.custoHoje ?? 0)} de {dolar(resumo?.tetoDiarioUsd ?? 0)}
           </Typography.Text>
         </Card>
+      </Col>
+      <Col span={24}>
+        <AtualizacoesDaSemana />
       </Col>
       <Col xs={24} xl={16}>
         <Card title="Perguntas por dia (30 dias)" loading={isLoading}>

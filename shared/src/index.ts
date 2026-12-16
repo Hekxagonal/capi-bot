@@ -4,6 +4,7 @@ z.config(z.locales.pt());
 
 export * from './agentes';
 export * from './api';
+export * from './atualizacoes';
 export * from './blog';
 export * from './configuracoes';
 export * from './conteudo';

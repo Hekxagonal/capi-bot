@@ -44,6 +44,7 @@ const filtroOcorrenciasSchema = z.object({
 export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: Ambiente) {
   const {
     autorizador,
+    atualizacoes,
     auditoria,
     agentes,
     configuracoes,
@@ -74,6 +75,11 @@ export function registrarRotas(servidor: FastifyInstance, app: Aplicacao, env: A
   });
 
   servidor.get('/api/resumo', ver, async () => uso.resumo());
+  servidor.get('/api/atualizacoes', ver, async () => atualizacoes.status());
+  // Only here, on purpose: agents cannot start a check, so there is no MCP tool for it.
+  servidor.post('/api/atualizacoes/verificar', editar, async (req) =>
+    atualizacoes.verificarAgora(autorDaSessao(req)),
+  );
   servidor.get('/api/uso', ver, async (req) => uso.listar(filtroUsoSchema.parse(req.query)));
   servidor.get('/api/auditoria', ver, async (req) =>
     auditoria.listar(z.object({ pagina }).parse(req.query).pagina),

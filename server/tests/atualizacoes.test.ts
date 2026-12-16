@@ -35,7 +35,7 @@ function preparar({ ativo = true, orcamento = true } = {}) {
   const avisar = vi.fn();
   const registrar = vi.fn();
   let agora = dia(14);
-  const irPara = (n: number) => (agora = dia(n));
+  const irPara = (n: number, hora = 13) => (agora = new Date(Date.UTC(2026, 11, n, hora)));
   const servico = criarAtualizacoes({
     db,
     auditoria: { registrar } as never,
@@ -195,6 +195,92 @@ describe('novidades do Claude', () => {
     await semOrcamento.doClaude();
     expect(semOrcamento.resumir).not.toHaveBeenCalled();
     expect(semOrcamento.avisar).toHaveBeenCalledOnce();
+  });
+});
+
+describe('status e verificação pelo painel', () => {
+  const ana = { id: '1', nome: 'Ana', origem: 'painel' as const };
+
+  it('mostra cada situação ao longo da semana', async () => {
+    const { doClaude, irPara, fontes, resumir, status } = preparar();
+    const situacao = () => status().situacao;
+    fontes.geral = [nova({})];
+    irPara(12);
+    expect(situacao()).toBe('proxima_semana');
+    irPara(14, 12);
+    expect(situacao()).toBe('hoje');
+
+    resumir.mockRejectedValue(new Error('529'));
+    irPara(14);
+    await doClaude();
+    expect(status()).toMatchObject({
+      situacao: 'nesta_semana',
+      proxima: '2026-12-15T13:00:00.000Z',
+      ultima: null,
+    });
+    irPara(15, 12);
+    expect(situacao()).toBe('hoje');
+    for (const n of [15, 16, 17, 18]) {
+      irPara(n);
+      await doClaude();
+    }
+    expect(status()).toMatchObject({
+      situacao: 'proxima_semana',
+      proxima: '2026-12-21T13:00:00.000Z',
+    });
+
+    resumir.mockResolvedValue([]);
+    irPara(21);
+    await doClaude();
+    for (const n of [21, 23, 27]) {
+      irPara(n);
+      expect(situacao()).toBe('atualizado');
+    }
+    // Still up to date on the next Monday, until the hour of the digest.
+    irPara(28, 12);
+    expect(situacao()).toBe('atualizado');
+    irPara(28, 14);
+    expect(situacao()).toBe('proxima_semana');
+  });
+
+  it('o botão publica, encerra a semana e cancela o adiamento', async () => {
+    const { doClaude, verificarAgora, irPara, fontes, publicar, resumir, registrar, status } =
+      preparar();
+    fontes.geral = [nova({})];
+    resumir.mockRejectedValueOnce(new Error('529'));
+    await doClaude();
+    irPara(14, 15);
+    expect(await verificarAgora(ana)).toEqual({ destaques: 1 });
+    expect(status().situacao).toBe('atualizado');
+    expect(registrar).toHaveBeenCalledOnce();
+    irPara(15);
+    fontes.geral.push(nova({ link: 'https://claude.com/changelog/outra' }));
+    await doClaude();
+    expect(publicar).toHaveBeenCalledOnce();
+  });
+
+  it('se o botão falhar, conta o motivo e não mexe na agenda', async () => {
+    const { doClaude, verificarAgora, irPara, fontes, resumir, status } = preparar();
+    fontes.geral = [nova({})];
+    irPara(16);
+    fontes.api = new Error('fora do ar');
+    await expect(verificarAgora(ana)).rejects.toThrow('Não consegui verificar');
+    expect(status().situacao).toBe('proxima_semana');
+    irPara(17);
+    await doClaude();
+    expect(resumir).not.toHaveBeenCalled();
+    const semOrcamento = preparar({ orcamento: false });
+    await expect(semOrcamento.verificarAgora(ana)).rejects.toThrow('teto');
+  });
+
+  it('dois cliques juntos, ou o botão na hora do automático, não publicam em dobro', async () => {
+    const { doClaude, verificarAgora, fontes, publicar } = preparar();
+    fontes.geral = [nova({})];
+    const primeira = verificarAgora(ana);
+    const automatica = doClaude();
+    await expect(verificarAgora(ana)).rejects.toThrow('em andamento');
+    await Promise.all([primeira, automatica]);
+    expect(publicar).toHaveBeenCalledOnce();
   });
 });
 

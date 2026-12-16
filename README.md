@@ -303,7 +303,7 @@ Os limites abaixo são só o valor inicial. Depois que alguém salva no painel, 
 
 O prompt do sistema, as boas-vindas e a base de conhecimento começam com os arquivos de `server/prompts` e `server/knowledge`. Depois do primeiro início, edite pelo painel, em **Conteúdo**.
 
-As novidades do próprio bot são enviadas pelo MCP: a ferramenta `publicar_novidade_capi` publica na hora em #atualizações. O resumo das novidades do Claude é escrito pelo modelo, conta no teto diário e não sai em semana sem novidade. Se falhar, o bot tenta de novo no dia seguinte, às 10h, até sexta; depois disso, pula a semana.
+As novidades do próprio bot são enviadas pelo MCP: a ferramenta `publicar_novidade_capi` publica na hora em #atualizações. O resumo das novidades do Claude é escrito pelo modelo, conta no teto diário e não sai em semana sem novidade. Se falhar, o bot tenta de novo no dia seguinte, às 10h, até sexta; depois disso, pula a semana. A **Visão geral** do painel mostra a situação da semana e tem o botão **Verificar atualizações agora**, só para a Organização; agentes não têm essa ação.
 
 ## Segurança
 
