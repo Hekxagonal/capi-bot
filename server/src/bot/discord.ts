@@ -2,15 +2,18 @@ import type { DadosEvento } from '@cbb/shared';
 import {
   ChannelType,
   DiscordAPIError,
+  EmbedBuilder,
   GuildScheduledEventEntityType,
   GuildScheduledEventPrivacyLevel,
   GuildScheduledEventStatus,
   RESTJSONErrorCodes,
   type Client,
+  type MessageCreateOptions,
 } from 'discord.js';
 import type { Ambiente } from '../config';
 import type { Logger } from '../logger';
 import { ErroDeUso } from '../services/erro';
+import type { Atualizacao } from '../services/atualizacoes';
 import type { AgendaDiscord } from '../services/eventos';
 import type { ModeracaoDiscord } from '../services/moderacao';
 import type { MembrosDiscord } from './membros';
@@ -27,12 +30,24 @@ export function criarPonteDiscord(
 ) {
   const guild = () => cliente.guilds.fetch(env.DISCORD_GUILD_ID);
 
-  async function publicarEm(canalId: string, texto: string) {
+  async function enviarEm(canalId: string, mensagem: MessageCreateOptions) {
     const canal = await cliente.channels.fetch(canalId);
     if (canal?.type !== ChannelType.GuildText && canal?.type !== ChannelType.GuildAnnouncement) {
       throw new Error(`Canal ${canalId} não é de texto`);
     }
-    await canal.send({ content: texto.slice(0, LIMITE_DISCORD), allowedMentions: SEM_MENCOES });
+    await canal.send({ ...mensagem, allowedMentions: SEM_MENCOES });
+  }
+  const publicarEm = (canalId: string, texto: string) =>
+    enviarEm(canalId, { content: texto.slice(0, LIMITE_DISCORD) });
+
+  async function publicarAtualizacao({ titulo, texto, rodape }: Atualizacao) {
+    if (!env.CANAL_ATUALIZACOES_ID) throw new Error('CANAL_ATUALIZACOES_ID não preenchido');
+    const embed = new EmbedBuilder()
+      .setTitle(titulo.slice(0, 256))
+      .setDescription(texto.slice(0, 4096))
+      .setColor(0xd97757);
+    if (rodape) embed.setFooter({ text: rodape });
+    await enviarEm(env.CANAL_ATUALIZACOES_ID, { embeds: [embed] });
   }
 
   /** Always asks the API: the local cache could keep a role that was already removed. */
@@ -222,5 +237,5 @@ export function criarPonteDiscord(
     },
   };
 
-  return { buscarCargos, avisar, agenda, moderacao, membros };
+  return { buscarCargos, avisar, agenda, moderacao, membros, publicarAtualizacao };
 }

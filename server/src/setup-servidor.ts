@@ -28,6 +28,7 @@ const IDS_DO_ENV = {
   CANAL_LOGS_ID: 'logs-do-bot',
   CANAL_PALCO_ID: 'Palco',
   CANAL_SALA_DE_CODIGO_ID: 'Sala de código',
+  CANAL_ATUALIZACOES_ID: 'atualizações',
 };
 
 function mostrarPlano(passos: Passo[], atualizar: boolean) {

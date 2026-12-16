@@ -89,7 +89,13 @@ function lerNotas(texto: string, pagina: string): Novidade[] {
     const dia = /^#{2,3} (.+)$/.exec(linha)?.[1]?.trim();
     const versao = /^\*\*(\d+\.\d+\.\d+)\*\*$/.exec(linha)?.[1];
     const atual = novidades.at(-1);
-    if (versao) novidades.push({ titulo: versao, data: '', link: pagina, itens: [] });
+    if (versao)
+      novidades.push({
+        titulo: versao,
+        data: '',
+        link: `${pagina}#${versao.replaceAll('.', '-')}`,
+        itens: [],
+      });
     else if (dia && DATA_EM_INGLES.test(dia)) {
       novidades.push({ titulo: dia, data: dataDe(dia), link: pagina, itens: [] });
     } else if (atual && !atual.data && DATA_EM_INGLES.test(linha)) atual.data = dataDe(linha);
@@ -119,6 +125,10 @@ export function criarNovidades(buscar: Buscar = fetch, agora = () => Date.now())
   }
 
   return {
+    /** Everything since a date (YYYY-MM-DD), the newest first. */
+    recentes: async (fonte: FonteDeNovidades, desde: string) =>
+      (await obter(fonte)).filter((n) => n.data >= desde),
+
     async ver(
       fonte: FonteDeNovidades,
       { termos = '', versao }: { termos?: string; versao?: string } = {},

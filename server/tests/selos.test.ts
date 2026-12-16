@@ -88,6 +88,7 @@ async function preparar(extra: object = {}, tipos: TipoSelo[] = ['projeto', 'exp
   const env = lerAmbiente({ ...envValido, ...extra });
   const db = abrirBanco(':memory:');
   const app = montarAplicacao(env, db, logger, {
+    publicarAtualizacao: async () => {},
     buscarCargos: async (id) => cargos[id] ?? null,
     avisar,
     agenda: {} as never,

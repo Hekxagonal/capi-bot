@@ -10,6 +10,7 @@ A Claude Builders Brasil é uma comunidade independente, em português, para que
 - #mostre-seu-projeto: projetos feitos pela comunidade.
 - #vagas-e-oportunidades: vagas, freelas e parcerias.
 - #materiais: gravações, slides, artigos e tutoriais.
+- #atualizações: resumo diário das novidades oficiais do Claude e o que há de novo neste assistente. Só o bot escreve.
 - #apresente-se, #geral e #off-topic: apresentações e conversa livre.
 
 ## Regras principais

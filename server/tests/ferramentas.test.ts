@@ -14,7 +14,7 @@ const autor = { id: '1', nome: 'Ana', origem: 'painel' as const };
 const contexto = { usuario: 'ana.dev', mencionados: ['bia.dev'] };
 
 const documentacao = { buscar: vi.fn(), abrir: vi.fn() };
-const novidades = { ver: vi.fn() };
+const novidades = { ver: vi.fn(), recentes: vi.fn() };
 const warn = vi.fn();
 
 function preparar() {
@@ -29,6 +29,7 @@ function preparar() {
       agenda: {} as never,
       moderacao: {} as never,
       membros: {} as never,
+      publicarAtualizacao: async () => {},
     },
   );
   const ferramentas = criarFerramentas({

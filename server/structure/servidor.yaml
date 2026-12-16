@@ -24,6 +24,7 @@ cargos:
 acessos:
   publico:          { todos: [ver, escrever] }
   somente_leitura:  { todos: [ver], Organização: [ver, escrever] }   # o bot escreve por ser administrador
+  somente_bot:      { todos: [ver], Organização: [ver] }             # só o bot escreve (administradores sempre podem)
   palco:            { todos: [ver, conectar], Palestrante: [falar] }
   privado_org:      { todos: [], Organização: [ver, escrever], Moderação: [ver, escrever] }
   privado_bot:      { todos: [], Organização: [ver] }                # só o bot escreve
@@ -34,6 +35,7 @@ categorias:
       - { nome: boas-vindas,  tipo: texto,    acesso: somente_leitura }
       - { nome: regras,       tipo: texto,    acesso: somente_leitura }
       - { nome: anúncios,     tipo: anuncios, acesso: somente_leitura }
+      - { nome: atualizações, tipo: anuncios, acesso: somente_bot }     # novidades do Claude e da Capi
       - { nome: apresente-se, tipo: texto,    acesso: publico }
   - nome: Comunidade
     canais:

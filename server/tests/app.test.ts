@@ -22,6 +22,7 @@ const app = montarAplicacao(ambienteDeTeste(), db, pino({ enabled: false }), {
   agenda: {} as never,
   moderacao: {} as never,
   membros: {} as never,
+  publicarAtualizacao: async () => {},
 });
 
 it('todo comando registrado no Discord declara o nível de acesso', () => {

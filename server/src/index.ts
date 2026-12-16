@@ -98,6 +98,12 @@ async function iniciar() {
         salvar: (id) => fixas.salvar('nivel', id),
       }).catch((err: unknown) => logger.error({ err }, 'Falha na mensagem fixa do nível'));
       cron.schedule('* * * * *', () => app.eventos.enviarLembretes(), { noOverlap: true });
+      // Apart too: posting depends on the network and can take long.
+      void app.atualizacoes.daCapi();
+      cron.schedule('0 10 * * *', () => app.atualizacoes.doClaude(), {
+        timezone: FUSO,
+        noOverlap: true,
+      });
       app.moderacao.limpar();
       cron.schedule('0 4 * * *', () => app.moderacao.limpar(), { timezone: FUSO });
       cron.schedule('30 4 * * *', () => app.agentes.limpar(), { timezone: FUSO });

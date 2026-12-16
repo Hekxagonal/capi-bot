@@ -65,6 +65,8 @@ const ambienteSchema = basicoSchema
     CANAL_LOGS_ID: id,
     CANAL_PALCO_ID: id,
     CANAL_SALA_DE_CODIGO_ID: id,
+    /** Where the bot posts the news. Empty, it posts none. */
+    CANAL_ATUALIZACOES_ID: id.optional(),
 
     CLAUDE_MODEL: z
       .string()

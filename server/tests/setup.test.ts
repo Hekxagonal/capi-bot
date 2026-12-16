@@ -101,7 +101,7 @@ describe('plano', () => {
     expect((await rodar(servidor)).falhas).toEqual([]);
     expect(estado.cargos.map((c) => c.nome)).toEqual(estrutura.cargos.map((c) => c.nome));
     const inicio = estado.canais.filter((c) => c.categoria === 'Início').map((c) => c.nome);
-    expect(inicio).toEqual(['boas-vindas', 'regras', 'anúncios', 'apresente-se']);
+    expect(inicio).toEqual(['boas-vindas', 'regras', 'anúncios', 'atualizações', 'apresente-se']);
 
     const antes = structuredClone(estado);
     expect((await rodar(servidor, true)).passos).toEqual([]);

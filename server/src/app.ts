@@ -12,6 +12,7 @@ import {
 import { criarComandoNivel, criarComponenteNivel, criarNivel } from './bot/nivel';
 import { criarPerguntas } from './bot/perguntas';
 import { criarAnthropic, criarClaude } from './claude/cliente';
+import { criarResumo } from './claude/resumo';
 import { configuracoesPadrao, type Ambiente } from './config';
 import type { Banco } from './db';
 import { criarLimites } from './limits/limites';
@@ -19,6 +20,7 @@ import type { Logger } from './logger';
 import { criarFerramentas } from './claude/ferramentas';
 import { criarAcervo } from './services/acervo';
 import { criarAgentes } from './services/agentes';
+import { criarAtualizacoes, type Atualizacao } from './services/atualizacoes';
 import { criarAuditoria } from './services/auditoria';
 import { criarBlog } from './services/blog';
 import { criarConfiguracoes } from './services/configuracoes';
@@ -41,6 +43,7 @@ interface Ponte {
   agenda: AgendaDiscord;
   moderacao: ModeracaoDiscord;
   membros: MembrosDiscord;
+  publicarAtualizacao: (atualizacao: Atualizacao) => Promise<void>;
 }
 
 /** Wires everything together. The bot and the dashboard share these same services. */
@@ -114,19 +117,37 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     configuracoes: configuracoes.obter,
     avisar,
   });
+  const anthropic = criarAnthropic(env.ANTHROPIC_API_KEY);
+  const documentacao = criarDocumentacao();
+  const novidades = criarNovidades();
+  const atualizacoes = criarAtualizacoes({
+    db,
+    ativo: Boolean(env.CANAL_ATUALIZACOES_ID),
+    novidades,
+    documentacao,
+    resumir: criarResumo({
+      anthropic,
+      modelo: env.CLAUDE_MODEL,
+      registrar: limites.registrarDoBot,
+    }),
+    temOrcamento: limites.temOrcamento,
+    publicar: ponte.publicarAtualizacao,
+    avisar,
+    logger,
+  });
   const perguntas = criarPerguntas({
     autorizador,
     limites,
     claude: criarClaude({
-      anthropic: criarAnthropic(env.ANTHROPIC_API_KEY),
+      anthropic,
       modelo: env.CLAUDE_MODEL,
       configuracoes: configuracoes.obter,
       conteudo: conteudo.paraPrompt,
       ferramentas: criarFerramentas({
         acervo: criarAcervo({ db, site }),
         selos,
-        documentacao: criarDocumentacao(),
-        novidades: criarNovidades(),
+        documentacao,
+        novidades,
         site,
         logger,
       }),
@@ -146,6 +167,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const componentes = [criarComponenteNivel(nivel)];
   return {
     autorizador,
+    atualizacoes,
     auditoria,
     agentes,
     configuracoes,

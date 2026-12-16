@@ -4,6 +4,7 @@ import type { Consumo } from '../claude/custo';
 import { inicioDoDia } from '../datas';
 import type { Banco } from '../db';
 import { bloqueios, limitesAtingidos, usos } from '../db/schema';
+import { USUARIO_CAPI } from '../services/uso';
 
 type Tipo = (typeof limitesAtingidos.$inferSelect)['tipo'];
 export type Reserva = { ok: true; usoId: number } | { ok: false; tipo: Tipo; mensagem: string };
@@ -105,6 +106,22 @@ export function criarLimites({
 
   return {
     gastoDeHoje,
+
+    temOrcamento: () => gastoDeHoje() < configuracoes().tetoDiarioUsd,
+
+    /** What the bot spends on its own also counts for the daily budget. */
+    registrarDoBot(consumo: Consumo) {
+      db.insert(usos)
+        .values({
+          ...consumo,
+          criadoEm: agora(),
+          usuarioId: USUARIO_CAPI,
+          usuarioNome: 'Capi (novidades)',
+          modelo,
+          status: 'ok',
+        })
+        .run();
+    },
 
     /**
      * Checks every limit and records the question in the same synchronous step,

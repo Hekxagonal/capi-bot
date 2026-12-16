@@ -371,3 +371,9 @@ export const prompts = sqliteTable(
   },
   (t) => [uniqueIndex('prompts_slug').on(t.slug)],
 );
+
+/** What was already seen for the updates channel, posted or not, so that nothing goes out twice. */
+export const atualizacoes = sqliteTable('atualizacoes', {
+  chave: text('chave').primaryKey(),
+  criadoEm: criadoEm(),
+});

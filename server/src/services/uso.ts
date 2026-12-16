@@ -1,5 +1,5 @@
 import type { Configuracoes, Membro, PaginaUso, ResumoUso } from '@cbb/shared';
-import { and, count, desc, eq, gte, inArray, lt, max, sql, sum } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, lt, max, ne, sql, sum } from 'drizzle-orm';
 import { diaLocal, inicioDoDia } from '../datas';
 import type { Banco } from '../db';
 import { bloqueios, limitesAtingidos, usos } from '../db/schema';
@@ -7,7 +7,9 @@ import type { Auditoria, Autor } from './auditoria';
 import { ErroDeUso } from './erro';
 
 const POR_PAGINA = 50;
-const respondidas = inArray(usos.status, ['ok', 'recusada']);
+/** Owner of what the bot spends on its own. It is not a person, and what it does is no question. */
+export const USUARIO_CAPI = 'capi';
+const respondidas = and(inArray(usos.status, ['ok', 'recusada']), ne(usos.usuarioId, USUARIO_CAPI));
 
 export interface FiltroUso {
   pagina: number;
@@ -126,6 +128,7 @@ export function criarUso(
           custoUsd: sum(usos.custoUsd).mapWith(Number),
         })
         .from(usos)
+        .where(ne(usos.usuarioId, USUARIO_CAPI))
         .groupBy(usos.usuarioId)
         .all()
         .map(({ ultima, ...membro }) => {
