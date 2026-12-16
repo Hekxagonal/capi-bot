@@ -1,5 +1,6 @@
-# Novidades da Capi para o canal #atualizações. Para anunciar uma, acrescente um item no começo e
-# publique a versão: o bot manda o texto igual, uma vez só, ao ligar.
+# Novidades da Capi para o canal #atualizações. O bot manda cada texto igual, uma vez só, ao ligar.
+# Aqui ficam só as que ainda não saíram e a última enviada. Ao anunciar outra, siga o AGENTS.md:
+# item ainda não enviado fica, e o novo entra no começo; item já enviado sai, e o novo toma o lugar.
 # - id: nunca mude nem repita. É por ele que o bot sabe o que já foi anunciado.
 # - data: itens com mais de 14 dias não são mais anunciados.
 
