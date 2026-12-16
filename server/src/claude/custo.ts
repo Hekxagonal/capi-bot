@@ -9,6 +9,22 @@ export interface Consumo {
   custoUsd: number;
 }
 
+export const CONSUMO_ZERO: Consumo = {
+  entrada: 0,
+  saida: 0,
+  cacheLido: 0,
+  cacheEscrito: 0,
+  custoUsd: 0,
+};
+
+export const somarConsumo = (a: Consumo, b: Consumo): Consumo => ({
+  entrada: a.entrada + b.entrada,
+  saida: a.saida + b.saida,
+  cacheLido: a.cacheLido + b.cacheLido,
+  cacheEscrito: a.cacheEscrito + b.cacheEscrito,
+  custoUsd: a.custoUsd + b.custoUsd,
+});
+
 type Usage = Pick<
   Anthropic.Usage,
   'input_tokens' | 'output_tokens' | 'cache_read_input_tokens' | 'cache_creation_input_tokens'

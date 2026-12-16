@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { criarClaude } from '../src/claude/cliente';
+import { criarClaude, FalhaDoClaude } from '../src/claude/cliente';
 import { calcularConsumo } from '../src/claude/custo';
 import { estimarTokens, montarPrompt, type Mensagem } from '../src/claude/prompt';
 import { configuracoesPadrao } from '../src/config';
@@ -68,6 +68,15 @@ describe('prompt', () => {
 });
 
 describe('cliente do Claude', () => {
+  const contexto = { usuario: 'ana', mencionados: [] };
+  const ferramentas = vi.fn(() => ({ texto: '{"resultados":[]}', achados: 0 }));
+  const consulta = {
+    content: [{ type: 'tool_use', id: 't1', name: 'buscar_conteudo', input: { termos: 'mcp' } }],
+    stop_reason: 'tool_use',
+  };
+  const pedidos = (create: ReturnType<typeof preparar>['create']) =>
+    create.mock.calls as unknown as [Anthropic.MessageCreateParamsNonStreaming][];
+
   function preparar(resposta: object) {
     const create = vi.fn(async () => ({
       content: [],
@@ -84,33 +93,85 @@ describe('cliente do Claude', () => {
       modelo: MODELO,
       configuracoes: configuracoes.obter,
       conteudo: conteudo.paraPrompt,
+      ferramentas,
     });
     return { create, claude, configuracoes, conteudo, auditoria };
   }
 
-  it('nunca envia ferramentas ao modelo', async () => {
+  it('só oferece as ferramentas de leitura e responde direto quando não precisa delas', async () => {
     const { claude, create } = preparar({ content: [{ type: 'text', text: 'Oi' }] });
-    expect(await claude('pergunta', [])).toMatchObject({ texto: 'Oi', recusada: false });
-    const [pedido] = create.mock.lastCall as unknown as [Record<string, unknown>];
-    expect(pedido).not.toHaveProperty('tools');
+    expect(await claude('pergunta', [], contexto)).toMatchObject({
+      texto: 'Oi',
+      recusada: false,
+      consultas: [],
+    });
+    const [[pedido]] = pedidos(create) as [[Anthropic.MessageCreateParamsNonStreaming]];
+    expect(pedido.tools?.map((t) => 'name' in t && t.name)).toEqual([
+      'buscar_conteudo',
+      'abrir_conteudo',
+      'consultar_selo',
+    ]);
     expect(pedido).not.toHaveProperty('mcp_servers');
     expect(pedido).toMatchObject({ max_tokens: 600, thinking: { type: 'disabled' } });
   });
 
+  it('devolve a consulta ao modelo e soma o custo de todas as chamadas', async () => {
+    const { claude, create } = preparar({ content: [{ type: 'text', text: 'Achei' }] });
+    create.mockResolvedValueOnce({ usage, ...consulta } as never);
+    const resposta = await claude('tem artigo de MCP?', [], contexto);
+    expect(ferramentas).toHaveBeenLastCalledWith('buscar_conteudo', { termos: 'mcp' }, contexto);
+    expect(resposta).toMatchObject({
+      texto: 'Achei',
+      consultas: [{ ferramenta: 'buscar_conteudo', achados: 0 }],
+    });
+    expect(resposta.consumo.entrada).toBe(2000);
+    expect(resposta.consumo.custoUsd).toBeCloseTo(0.00174, 10);
+    const { messages } = pedidos(create)[1]![0];
+    expect(messages.at(-1)).toMatchObject({
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 't1', content: '{"resultados":[]}' }],
+    });
+  });
+
+  it('depois de 3 consultas, obriga o modelo a responder', async () => {
+    const { claude, create } = preparar(consulta);
+    const resposta = await claude('x', [], contexto);
+    expect(pedidos(create).map(([p]) => p.tool_choice?.type)).toEqual([
+      'auto',
+      'auto',
+      'auto',
+      'none',
+    ]);
+    expect(resposta).toMatchObject({ recusada: true });
+    expect(resposta.consultas).toHaveLength(3);
+  });
+
+  it('quando falha no meio, informa o que já foi gasto', async () => {
+    const { claude, create } = preparar({});
+    create
+      .mockResolvedValueOnce({ usage, ...consulta } as never)
+      .mockRejectedValueOnce(new Error('529 overloaded'));
+    const erro = await claude('x', [], contexto).catch((err: unknown) => err);
+    expect(erro).toBeInstanceOf(FalhaDoClaude);
+    expect(erro).toMatchObject({ message: '529 overloaded', consumo: { entrada: 1000 } });
+  });
+
   it('marca recusas e avisa quando a resposta foi cortada', async () => {
-    expect((await preparar({ stop_reason: 'refusal' }).claude('x', [])).recusada).toBe(true);
+    expect((await preparar({ stop_reason: 'refusal' }).claude('x', [], contexto)).recusada).toBe(
+      true,
+    );
     const cortada = preparar({
       content: [{ type: 'text', text: 'Oi' }],
       stop_reason: 'max_tokens',
     });
-    expect((await cortada.claude('x', [])).texto).toContain('cortada');
+    expect((await cortada.claude('x', [], contexto)).texto).toContain('cortada');
   });
 
   it('usa limites e prompt alterados já na pergunta seguinte, com auditoria', async () => {
     const { claude, create, configuracoes, conteudo, auditoria } = preparar({});
     configuracoes.salvar({ ...configuracoes.obter(), maxTokens: 300 }, autor);
     conteudo.salvar('sistema', 'Prompt novo', autor);
-    await claude('x', []);
+    await claude('x', [], contexto);
     const [pedido] = create.mock.lastCall as unknown as [Anthropic.MessageCreateParams];
     expect(pedido.max_tokens).toBe(300);
     expect(JSON.stringify(pedido.system)).toContain('Prompt novo');

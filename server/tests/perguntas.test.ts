@@ -64,13 +64,23 @@ describe('perguntas', () => {
     ownerId: IDS.bot,
     isThread: () => true,
   };
+  const client = {
+    user: { id: IDS.bot },
+    users: {
+      fetch: async (id: string) => {
+        if (id !== '300000000000000001') throw new Error('Unknown User');
+        return { username: 'bia.dev' };
+      },
+    },
+  };
+  const ana = { id: 'ana', username: 'ana.dev', displayName: 'Ana', client };
   const guild = { roles: { botRoleFor: () => ({ id: 'cargo-do-bot' }) } };
   const semMencao = { users: new Map(), roles: new Map() };
   const criarMensagem = (extra: object = {}) => {
     const mensagem = {
       id: '99',
-      client: { user: { id: IDS.bot } },
-      author: { id: 'ana', bot: false, displayName: 'Ana' },
+      client,
+      author: { ...ana, bot: false },
       guild,
       guildId: IDS.guild,
       channelId: IDS.perguntas,
@@ -86,19 +96,27 @@ describe('perguntas', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    claude.mockResolvedValue({ texto: 'resposta', recusada: false, consumo: {} });
+    claude.mockResolvedValue({ texto: 'resposta', recusada: false, consumo: {}, consultas: [] });
   });
 
   it('abre um tópico e responde nele', async () => {
     const mensagem = criarMensagem();
     await aoReceberMensagem(mensagem);
     expect(mensagem.startThread).toHaveBeenCalledWith({ name: 'o que é MCP?' });
-    expect(claude).toHaveBeenCalledWith('o que é MCP?', []);
+    expect(claude).toHaveBeenCalledWith('o que é MCP?', [], {
+      usuario: 'ana.dev',
+      mencionados: [],
+    });
     expect(limites.concluir).toHaveBeenCalledWith(7, {}, false);
   });
 
   it('não marca ninguém, mesmo que a resposta contenha @everyone', async () => {
-    claude.mockResolvedValue({ texto: '@everyone @here <@&1> oi', recusada: false, consumo: {} });
+    claude.mockResolvedValue({
+      texto: '@everyone @here <@&1> oi',
+      recusada: false,
+      consumo: {},
+      consultas: [],
+    });
     await aoReceberMensagem(criarMensagem());
     expect(topico.send).toHaveBeenCalledWith({
       content: '@everyone @here <@&1> oi',
@@ -131,10 +149,14 @@ describe('perguntas', () => {
       mentions: semMencao,
     });
     await aoReceberMensagem(mensagem);
-    expect(claude).toHaveBeenCalledWith('o que é MCP?', [
-      { papel: 'user', texto: 'MCP?' },
-      { papel: 'assistant', texto: 'É um protocolo.\nEle é aberto.' },
-    ]);
+    expect(claude).toHaveBeenCalledWith(
+      'o que é MCP?',
+      [
+        { papel: 'user', texto: 'MCP?' },
+        { papel: 'assistant', texto: 'É um protocolo.\nEle é aberto.' },
+      ],
+      { usuario: 'ana.dev', mencionados: [] },
+    );
     expect(mensagem.reply).toHaveBeenCalledWith({
       content: 'resposta',
       allowedMentions: { parse: [], repliedUser: true },
@@ -159,7 +181,18 @@ describe('perguntas', () => {
   it('aceita a menção ao cargo do bot', async () => {
     const mentions = { ...semMencao, roles: new Map([['cargo-do-bot', {}]]) };
     await aoReceberMensagem(criarMensagem({ content: '<@&cargo-do-bot> oi', mentions }));
-    expect(claude).toHaveBeenCalledWith('oi', []);
+    expect(claude).toHaveBeenCalledWith('oi', [], expect.anything());
+  });
+
+  it('troca as menções pelo nome de usuário e diz ao Claude quem perguntou', async () => {
+    const id = '300000000000000001';
+    const mentions = { ...semMencao, users: new Map([[IDS.bot, {}]]) };
+    const content = `<@${IDS.bot}> <@${id}> ou <@!300000000000000002> tem selo?`;
+    await aoReceberMensagem(criarMensagem({ content, mentions }));
+    expect(claude).toHaveBeenCalledWith('@bia.dev ou @alguém tem selo?', [], {
+      usuario: 'ana.dev',
+      mencionados: ['bia.dev'],
+    });
   });
 
   it('em outro canal só dá a dica, sem chamar a API', async () => {
@@ -195,7 +228,7 @@ describe('perguntas', () => {
   it('em erro da API mostra só uma mensagem amigável e detalha nos logs', async () => {
     claude.mockRejectedValue(new Error('529 overloaded'));
     await aoReceberMensagem(criarMensagem());
-    expect(limites.falhar).toHaveBeenCalledWith(7);
+    expect(limites.falhar).toHaveBeenCalledWith(7, undefined);
     expect(JSON.stringify(topico.send.mock.calls)).not.toContain('529');
     expect(avisar).toHaveBeenCalledWith(expect.stringContaining('529'));
   });
@@ -207,7 +240,7 @@ describe('perguntas', () => {
       deferReply: vi.fn(),
       editReply: vi.fn(),
       inCachedGuild: () => false,
-      user: { id: 'ana', displayName: 'Ana', displayAvatarURL: () => 'https://cdn.example/a.png' },
+      user: { ...ana, displayAvatarURL: () => 'https://cdn.example/a.png' },
       client: { channels: { fetch: async () => canal } },
     } as never);
     expect(canal.send).toHaveBeenCalledOnce();

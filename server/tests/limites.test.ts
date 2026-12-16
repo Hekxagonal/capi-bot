@@ -57,6 +57,13 @@ it('não desconta perguntas que falharam', () => {
   }
 });
 
+it('conta no teto o que uma pergunta gastou antes de falhar', () => {
+  const limites = novo();
+  const reserva = limites.reservar(ana, false);
+  if (reserva.ok) limites.falhar(reserva.usoId, consumo);
+  expect(limites.gastoDeHoje()).toBeCloseTo(consumo.custoUsd);
+});
+
 it('para no teto diário para todos, inclusive a Organização, e avisa uma vez', () => {
   const limites = novo();
   for (const usuario of ['org', 'outra']) {

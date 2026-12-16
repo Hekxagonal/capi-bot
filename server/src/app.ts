@@ -16,6 +16,8 @@ import { configuracoesPadrao, type Ambiente } from './config';
 import type { Banco } from './db';
 import { criarLimites } from './limits/limites';
 import type { Logger } from './logger';
+import { criarFerramentas } from './claude/ferramentas';
+import { criarAcervo } from './services/acervo';
 import { criarAgentes } from './services/agentes';
 import { criarAuditoria } from './services/auditoria';
 import { criarBlog } from './services/blog';
@@ -56,11 +58,12 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   const blog = criarBlog({ db, auditoria, urlBase: env.PUBLIC_URL });
   const prompts = criarPrompts({ db, auditoria });
   const sprites = criarSprites({ db, auditoria });
+  const site = env.SITE_URL ?? env.PUBLIC_URL;
   const selos = criarSelos({
     db,
     auditoria,
     sprites,
-    site: env.SITE_URL ?? env.PUBLIC_URL,
+    site,
   });
   const previas = criarPrevias(sprites);
   const uso = criarUso(db, auditoria, configuracoes.obter);
@@ -117,6 +120,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
       modelo: env.CLAUDE_MODEL,
       configuracoes: configuracoes.obter,
       conteudo: conteudo.paraPrompt,
+      ferramentas: criarFerramentas({ acervo: criarAcervo({ db, site }), selos, site }),
     }),
     canalId: env.CANAL_PERGUNTAS_ID,
     guildId: env.DISCORD_GUILD_ID,

@@ -1,6 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import {
+  discordSeloSchema,
   ESCALAS_SELO,
+  githubSeloSchema,
+  linkedinSeloSchema,
+  linksDoSelo,
   semAcento,
   TIPOS_SELO,
   type AjustesArteSelo,
@@ -11,6 +15,7 @@ import {
   type FiltroSelos,
   type IdiomaSelo,
   type PaginaSelos,
+  type RedeSelo,
   type Selo,
   type SeloPublico,
   type TamanhoSelo,
@@ -83,6 +88,50 @@ function procurar(busca: string): (selo: DadosSelo & { codigo: string }) => bool
     return palavras.every((palavra) => textos.includes(palavra));
   };
 }
+
+/** A user name, in one site or in any of them, or the name of a person or of a project. */
+export type ConsultaSelo = { usuario: string; rede?: RedeSelo } | { nome: string };
+
+export interface SeloEncontrado {
+  tipo: TipoSelo;
+  nome: string;
+  /** What is the same in the seal: the site of the user name, or only the name. */
+  coincide: string;
+  usuarios: string[];
+  pagina: string;
+}
+
+const MAXIMO_CONSULTADOS = 5;
+
+function coincide(selo: DadosSelo & { codigo: string }, quem: ConsultaSelo): string | null {
+  const texto = 'nome' in quem ? quem.nome : quem.usuario;
+  const codigo = /\/selos?\/([a-f0-9]{12})\b/i.exec(texto)?.[1]?.toLowerCase();
+  if (codigo) return selo.codigo === codigo ? 'link do selo' : null;
+  if ('nome' in quem) {
+    // Whole words: "ana" is not "mariana".
+    const palavras = (t: string): string[] => semAcento(t).match(/[\p{L}\p{N}]+/gu) ?? [];
+    const doSelo = palavras(selo.nome);
+    const procuradas = palavras(quem.nome);
+    return procuradas.length && procuradas.every((p) => doSelo.includes(p)) ? 'só o nome' : null;
+  }
+  for (const { rede, nome } of linksDoSelo(selo)) {
+    if (quem.rede && quem.rede !== rede) continue;
+    const lido = SCHEMAS_DAS_REDES[rede].safeParse(quem.usuario);
+    const procurado = lido.success && lido.data.toLowerCase();
+    if (!procurado) continue;
+    const doSelo = selo[rede].toLowerCase();
+    if (doSelo === procurado) return `usuário do ${nome}`;
+    if (rede === 'github' && doSelo.startsWith(`${procurado}/`))
+      return `dono do projeto no ${nome}`;
+  }
+  return null;
+}
+
+const SCHEMAS_DAS_REDES = {
+  github: githubSeloSchema,
+  discord: discordSeloSchema,
+  linkedin: linkedinSeloSchema,
+};
 
 interface Dependencias {
   db: Banco;
@@ -392,6 +441,28 @@ export function criarSelos({
         total: achados.length,
         porPagina: POR_PAGINA,
       };
+    },
+
+    /** For the bot: who has a seal. A user name has to be the same, never just a part of it. */
+    consultar(quem: ConsultaSelo): SeloEncontrado[] {
+      return db
+        .select(colunas)
+        .from(selos)
+        .orderBy(desc(selos.id))
+        .all()
+        .flatMap((selo) => {
+          const porque = coincide(selo, quem);
+          if (!porque) return [];
+          const { tipo, nome, codigo } = selo;
+          return {
+            tipo,
+            nome,
+            coincide: porque,
+            usuarios: linksDoSelo(selo).map((l) => `${l.nome}: ${l.texto}`),
+            pagina: paginaDe(codigo),
+          };
+        })
+        .slice(0, MAXIMO_CONSULTADOS);
     },
 
     /** What the public page shows. Null when no seal has this code. */

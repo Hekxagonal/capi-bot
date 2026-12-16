@@ -8,6 +8,8 @@ export interface Mensagem {
 interface Entrada {
   sistema: string;
   conhecimento: string;
+  /** Fixed in the code, unlike the two texts above. */
+  instrucoes?: string;
   historico: Mensagem[];
   pergunta: string;
   tamanhoHistorico: number;
@@ -20,9 +22,12 @@ export const estimarTokens = (texto: string) => Math.ceil(texto.length / 2.5);
 /** Fixed blocks come first and are cached; history and question come after the cached prefix. */
 export function montarPrompt(
   e: Entrada,
-): Pick<Anthropic.MessageCreateParams, 'system' | 'messages'> {
+): Pick<Anthropic.MessageCreateParamsNonStreaming, 'system' | 'messages'> {
   const historico = e.tamanhoHistorico ? e.historico.slice(-e.tamanhoHistorico) : [];
-  let total = [e.sistema, e.conhecimento, e.pergunta, ...historico.map((m) => m.texto)]
+  const fixo = [e.sistema, `# Base de conhecimento\n\n${e.conhecimento}`, e.instrucoes]
+    .filter(Boolean)
+    .join('\n\n');
+  let total = [fixo, e.pergunta, ...historico.map((m) => m.texto)]
     .map(estimarTokens)
     .reduce((a, b) => a + b, 0);
   while (historico.length && total > e.tetoTokens) {
@@ -35,7 +40,7 @@ export function montarPrompt(
     system: [
       {
         type: 'text',
-        text: `${e.sistema}\n\n# Base de conhecimento\n\n${e.conhecimento}`,
+        text: fixo,
         cache_control: { type: 'ephemeral' },
       },
     ],

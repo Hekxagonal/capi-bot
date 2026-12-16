@@ -137,10 +137,13 @@ export function criarLimites({
         .run();
     },
 
-    /** Does not touch a question that was already paid for and recorded. */
-    falhar(usoId: number) {
+    /**
+     * Does not touch a question that was already paid for and recorded. The cost is of what was
+     * spent before the failure: it counts for the daily budget.
+     */
+    falhar(usoId: number, consumo?: Consumo) {
       db.update(usos)
-        .set({ status: 'erro' })
+        .set({ ...consumo, status: 'erro' })
         .where(and(eq(usos.id, usoId), eq(usos.status, 'em_andamento')))
         .run();
     },

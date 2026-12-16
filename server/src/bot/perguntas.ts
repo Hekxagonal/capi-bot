@@ -3,12 +3,13 @@ import {
   EmbedBuilder,
   MessageFlags,
   SlashCommandBuilder,
+  type Client,
   type Message,
   type ThreadChannel,
   type User,
 } from 'discord.js';
 import type { Autorizador } from '../auth/autorizar';
-import type { Claude } from '../claude/cliente';
+import { FalhaDoClaude, type Claude } from '../claude/cliente';
 import type { Mensagem } from '../claude/prompt';
 import type { Limites } from '../limits/limites';
 import type { Logger } from '../logger';
@@ -17,6 +18,8 @@ import { aviso, dividirMensagem, SEM_MENCOES, SO_QUEM_PERGUNTOU } from './mensag
 
 const MAXIMO_PERGUNTA = 2000;
 const RENOVAR_DIGITANDO_MS = 8000;
+/** In each message. Each one may be a request to Discord. */
+const MAXIMO_MENCOES = 5;
 
 interface Dependencias {
   autorizador: Autorizador;
@@ -45,6 +48,24 @@ const cargoDoBot = (m: Message) => m.guild?.roles.botRoleFor(m.client.user.id)?.
 
 const tirarMencao = (m: Message) =>
   m.content.replace(new RegExp(`<@(!?${m.client.user.id}|&${cargoDoBot(m)})>`, 'g'), '').trim();
+
+/**
+ * The model gets "@ana" in place of "<@123>", which says nothing to it. The user names also go
+ * apart, so that the tools know they are Discord accounts.
+ */
+async function nomearMencoes(texto: string, client: Client, mencionados: Set<string>) {
+  const ids = [...new Set([...texto.matchAll(/<@!?(\d+)>/g)].map((m) => m[1]!))];
+  const nomes = new Map<string, string>();
+  for (const id of ids.slice(0, MAXIMO_MENCOES)) {
+    const usuario = await client.users.fetch(id).catch(() => null);
+    if (!usuario) continue;
+    nomes.set(id, usuario.username);
+    mencionados.add(usuario.username);
+  }
+  return texto.replace(/<@!?(\d+)>/g, (_, id: string) =>
+    nomes.has(id) ? `@${nomes.get(id)}` : '@alguém',
+  );
+}
 
 const perfil = (usuarioId: string) => `https://discord.com/users/${usuarioId}`;
 
@@ -121,13 +142,18 @@ export function criarPerguntas(deps: Dependencias) {
     digitar();
     const digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
     try {
-      const historico = mensagem
-        ? await lerHistorico(topico, mensagem.id, mensagem.client.user.id)
-        : [];
-      const { texto, recusada, consumo } = await claude(pergunta, historico);
+      const { client } = usuario;
+      const mencionados = new Set<string>();
+      const historico = mensagem ? await lerHistorico(topico, mensagem.id, client.user.id) : [];
+      for (const m of historico) m.texto = await nomearMencoes(m.texto, client, mencionados);
+      const { texto, recusada, consumo, consultas } = await claude(
+        await nomearMencoes(pergunta, client, mencionados),
+        historico,
+        { usuario: usuario.username, mencionados: [...mencionados] },
+      );
       limites.concluir(usoId, consumo, recusada);
       logger.info(
-        { usuario: usuario.id, tamanho: pergunta.length, recusada, ...consumo },
+        { usuario: usuario.id, tamanho: pergunta.length, recusada, consultas, ...consumo },
         'Pergunta',
       );
       if (recusada) {
@@ -142,7 +168,7 @@ export function criarPerguntas(deps: Dependencias) {
         else await topico.send({ content, allowedMentions: SEM_MENCOES });
       }
     } catch (err) {
-      limites.falhar(usoId);
+      limites.falhar(usoId, err instanceof FalhaDoClaude ? err.consumo : undefined);
       logger.error({ err, usuario: usuario.id }, 'Falha ao responder pergunta');
       avisar(
         `⚠️ Falha ao responder uma pergunta: ${err instanceof Error ? err.message : String(err)}`,
