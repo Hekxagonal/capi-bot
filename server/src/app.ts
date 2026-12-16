@@ -26,6 +26,7 @@ import { criarBlog } from './services/blog';
 import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
 import { criarDocumentacao } from './services/documentacao';
+import { criarEnvios } from './services/envios';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
 import { criarModeracao, type ModeracaoDiscord } from './services/moderacao';
 import { criarRegistroDeNiveis } from './services/niveis';
@@ -57,6 +58,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
   });
   const auditoria = criarAuditoria(db, avisar);
   const agentes = criarAgentes(db, auditoria);
+  const envios = criarEnvios(agentes);
   const configuracoes = criarConfiguracoes(db, auditoria, configuracoesPadrao(env));
   const conteudo = criarConteudo(db, auditoria);
   const presets = criarPresets(db, auditoria);
@@ -171,6 +173,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     atualizacoes,
     auditoria,
     agentes,
+    envios,
     configuracoes,
     conteudo,
     presets,

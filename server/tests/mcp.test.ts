@@ -2,7 +2,7 @@ import { MAXIMO_IMAGEM_MB } from '@cbb/shared';
 import { createHash } from 'node:crypto';
 import { pino } from 'pino';
 import { PNG } from 'pngjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarServidorWeb } from '../src/api/servidor';
 import { montarAplicacao } from '../src/app';
 import { lerAmbiente } from '../src/config';
@@ -443,6 +443,118 @@ describe('ferramentas', () => {
       true,
     );
     expect(JSON.parse((await chamar(leitor.access_token, 'listar_imagens')).texto)).toHaveLength(1);
+  });
+
+  describe('envio de arquivos por HTTP', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const gif = Buffer.from('GIF89a...');
+    interface Preparo {
+      url: string;
+      envios: { token: string; expiraEm: string; nome?: string }[];
+    }
+
+    async function prepararEnvio() {
+      const base = await preparar();
+      const { access_token } = await base.conectar();
+      const pedir = async (args: object = {}) =>
+        JSON.parse((await base.chamar(access_token, 'preparar_envio', args)).texto) as Preparo;
+      const enviar = (token: string | undefined, payload: Buffer, tipo?: string) =>
+        base.servidor.inject({
+          method: 'POST',
+          url: '/api/envios',
+          headers: {
+            ...(token ? { authorization: `Bearer ${token}` } : {}),
+            ...(tipo ? { 'content-type': tipo } : {}),
+          },
+          payload,
+        });
+      return { ...base, access_token, pedir, enviar };
+    }
+
+    it('guarda a imagem no nome de quem autorizou, com um token por arquivo', async () => {
+      const { pedir, enviar, chamar, access_token, app } = await prepararEnvio();
+      const { url, envios } = await pedir({ quantidade: 2 });
+      expect(url).toBe(`${BASE}/api/envios`);
+      expect(new Set(envios.map((e) => e.token)).size).toBe(2);
+
+      const webp = Buffer.alloc(1.3 * 1024 * 1024);
+      webp.write('RIFF', 0, 'latin1');
+      webp.write('WEBP', 8, 'latin1');
+      // What curl --data-binary says when nobody sets the type.
+      const r = await enviar(envios[0]!.token, webp, 'application/x-www-form-urlencoded');
+      expect(r.statusCode).toBe(200);
+      const salva = r.json<{ id: number; url: string }>();
+      const lista = await chamar(access_token, 'listar_imagens');
+      expect(JSON.parse(lista.texto)).toMatchObject([{ ...salva, tipo: 'image/webp' }]);
+      expect(app.auditoria.listar(1).itens[0]).toMatchObject({
+        acao: 'Enviou imagem',
+        alvo: salva.url,
+        autorId: ORG,
+        origem: 'mcp',
+      });
+
+      // The same file again is not a second image, and the other token still works.
+      expect((await enviar(envios[1]!.token, webp)).json()).toEqual(salva);
+    });
+
+    it('recusa token usado, vencido, ausente ou de agente desconectado', async () => {
+      const { pedir, enviar, app } = await prepararEnvio();
+      const [um, dois] = (await pedir({ quantidade: 2 })).envios;
+      const juntos = await Promise.all([enviar(um!.token, gif), enviar(um!.token, gif)]);
+      expect(juntos.map((r) => r.statusCode).sort()).toEqual([200, 401]);
+      expect((await enviar(um!.token, gif)).statusCode).toBe(401);
+      expect((await enviar(undefined, gif)).statusCode).toBe(401);
+      expect((await enviar('inventado', gif)).statusCode).toBe(401);
+
+      const depois = Date.now() + 11 * 60_000;
+      const relogio = vi.spyOn(Date, 'now').mockReturnValue(depois);
+      expect((await enviar(dois!.token, gif)).statusCode).toBe(401);
+      relogio.mockRestore();
+
+      const [tres] = (await pedir()).envios;
+      app.agentes.revogar(app.agentes.listar()[0]!.id, { id: ORG, nome: 'Ana', origem: 'painel' });
+      expect((await enviar(tres!.token, gif)).statusCode).toBe(401);
+    });
+
+    it('recusa arquivo grande ou de outro tipo sem gastar o token', async () => {
+      const { pedir, enviar } = await prepararEnvio();
+      const token = (await pedir()).envios[0]!.token;
+      const grande = Buffer.alloc(MAXIMO_IMAGEM_MB * 1024 * 1024 + 1);
+      expect((await enviar(token, grande)).statusCode).toBe(413);
+      expect((await enviar(undefined, grande)).statusCode).toBe(401);
+      expect((await enviar(token, Buffer.from('<svg>'), 'image/png')).statusCode).toBe(400);
+      expect((await enviar(token, Buffer.alloc(0))).statusCode).toBe(400);
+      expect((await enviar(token, gif)).statusCode).toBe(200);
+    });
+
+    it('guarda sprites com nome, e exige o nome', async () => {
+      const { pedir, enviar, chamar, access_token, app } = await prepararEnvio();
+      const { envios } = await pedir({ tipo: 'sprite', nomes: ['Feliz', 'Triste'] });
+      const desenho = new PNG({ width: 8, height: 8 });
+      desenho.data.fill(255);
+      expect((await enviar(envios[1]!.token, PNG.sync.write(desenho))).json()).toMatchObject({
+        nome: 'Triste',
+      });
+      expect(app.sprites.listar()).toHaveLength(1);
+      expect((await enviar(envios[0]!.token, gif)).statusCode).toBe(400);
+      for (const args of [{ tipo: 'sprite' }, { nomes: ['x'] }, { quantidade: 21 }]) {
+        expect((await chamar(access_token, 'preparar_envio', args)).erro).toBe(true);
+      }
+    });
+
+    it('só quem altera prepara, e quem perdeu o cargo não envia', async () => {
+      // Before the app starts, because the roles are cached for a minute by this same clock.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const { conectar, chamar, pedir, enviar } = await prepararEnvio();
+      const leitor = await conectar(ORG, 'ler');
+      expect((await chamar(leitor.access_token, 'preparar_envio')).erro).toBe(true);
+
+      const token = (await pedir()).envios[0]!.token;
+      cargos[ORG] = [];
+      vi.setSystemTime(Date.now() + 61_000);
+      expect((await enviar(token, gif)).statusCode).toBe(403);
+    });
   });
 
   it('cuida dos sprites e da imagem de compartilhamento do artigo', async () => {

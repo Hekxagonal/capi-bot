@@ -7,6 +7,7 @@ import type { Ambiente } from '../config';
 import type { Logger } from '../logger';
 import { criarServidorMcp } from '../mcp/ferramentas';
 import type { AcessoDoAgente } from '../services/agentes';
+import { tokenDoPedido } from './guarda';
 import { CAMINHO_METADADOS } from './oauth';
 
 /** The biggest image goes whole, in base64, inside the JSON. The rest is room for the request. */
@@ -35,7 +36,7 @@ export function registrarMcp(
     bodyLimit: MAXIMO_DO_PEDIDO,
     // Before the body is read: only who has access can make the server load a big request.
     preParsing: async (req, reply) => {
-      const token = /^Bearer (.+)$/i.exec(req.headers.authorization ?? '')?.[1];
+      const token = tokenDoPedido(req);
       const acesso = token ? app.agentes.validar(token) : null;
       if (!acesso) {
         // This header is how an agent learns where to send the person to log in.

@@ -368,6 +368,9 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
       const tipo = tipoPelosBytes(dados);
       if (!tipo) throw new ErroDeUso('Envie uma imagem PNG, JPEG, GIF ou WebP.');
       const hash = createHash('sha256').update(dados).digest('hex');
+      const igual = db.select({ id: imagens.id }).from(imagens).where(eq(imagens.hash, hash)).get();
+      const url = urlImagem(hash, tipo);
+      if (igual) return { id: igual.id, url };
       const salva = db
         .insert(imagens)
         .values({
@@ -378,10 +381,10 @@ export function criarBlog({ db, auditoria, urlBase, agora = () => new Date() }: 
           dados,
           enviadoPor: autor.id,
         })
-        .onConflictDoUpdate({ target: imagens.hash, set: { hash } })
         .returning({ id: imagens.id })
         .get();
-      return { id: salva.id, url: urlImagem(hash, tipo) };
+      auditoria.registrar(autor, { acao: 'Enviou imagem', alvo: url });
+      return { id: salva.id, url };
     },
 
     /** Newest first, each one with the posts that use it. */

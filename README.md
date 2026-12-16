@@ -207,7 +207,15 @@ O trecho que aparece no artigo. Sem nada aqui, aparece o começo do prompt.
 
 No editor de um artigo, o botão **Adicionar imagem** envia arquivos novos ou reutiliza uma imagem já enviada, no ponto em que está o cursor. Também dá para colar ou arrastar para o texto. A capa usa a mesma escolha. O cartão **Imagens** do editor lista as que o artigo usa agora e avisa quando uma é de outro site, porque o navegador não a mostra no artigo.
 
-A página **Imagens** do painel lista todas as enviadas. Um clique abre a imagem e mostra os artigos que a usam, na capa ou no texto, inclusive os rascunhos. A mesma imagem enviada duas vezes é guardada uma vez só. Os agentes fazem o mesmo com `listar_imagens`, `ver_imagem` e `enviar_imagem`.
+A página **Imagens** do painel lista todas as enviadas. Um clique abre a imagem e mostra os artigos que a usam, na capa ou no texto, inclusive os rascunhos. A mesma imagem enviada duas vezes é guardada uma vez só. 
+
+Os agentes veem as imagens com `listar_imagens` e `ver_imagem`. Para enviar um arquivo, o agente chama `preparar_envio`, que devolve um endereço e um token por arquivo, e manda o arquivo por HTTP. Serve também para sprites:
+
+```bash
+curl -X POST -H "Authorization: Bearer <token>" --data-binary @imagem.webp https://painel.seu-dominio/api/envios
+```
+
+Cada token vale 10 minutos e guarda um arquivo de até 5 MB, no nome de quem autorizou o agente. Para agentes sem terminal há `enviar_imagem` e `enviar_sprite`, que recebem o arquivo em base64 e só servem para os de poucos KB.
 
 ## Sprites
 

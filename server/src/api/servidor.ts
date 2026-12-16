@@ -21,6 +21,7 @@ import type { Logger } from '../logger';
 import { caminhoServidor } from '../paths';
 import { ErroDeUso } from '../services/erro';
 import { separarDominios } from './dominios';
+import { registrarEnvios } from './envios';
 import { protegerRotas } from './guarda';
 import { registrarLogin } from './login';
 import { registrarMcp } from './mcp';
@@ -43,6 +44,7 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
     if (err instanceof ZodError) return reply.code(400).send({ erro: z.prettifyError(err) });
     if (err instanceof ErroDeUso) return reply.code(400).send({ erro: err.message });
     const status = err.statusCode ?? 500;
+    if (status === 413) return reply.code(413).send({ erro: 'O arquivo é grande demais.' });
     if (status < 500) return reply.code(status).send({ erro: 'Pedido inválido ou em excesso.' });
     req.log.error({ err, rota: req.routeOptions.url }, 'Falha na API do painel');
     return reply.code(500).send({ erro: 'Algo deu errado. Tente de novo em alguns minutos.' });
@@ -73,6 +75,7 @@ export async function criarServidorWeb(app: Aplicacao, env: Ambiente, logger: Lo
   registrarRotas(servidor, app, env);
   registrarOAuth(servidor, app, env);
   registrarMcp(servidor, app, env, logger);
+  await registrarEnvios(servidor, app);
 
   servidor.setNotFoundHandler((_req, reply) => reply.code(404).send({ erro: 'Não encontrado.' }));
   const painel = caminhoServidor('../web/dist');

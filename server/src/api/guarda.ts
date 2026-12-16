@@ -40,7 +40,11 @@ export function autorDaSessao(req: FastifyRequest): Autor {
 const SO_LEITURA = ['GET', 'HEAD', 'OPTIONS'];
 
 /** The only routes that take requests from outside the browser, without the Origin check. */
-const DE_AGENTES = /^\/(mcp|oauth\/(registrar|token|revogar))$/;
+const DE_AGENTES = /^\/(mcp|api\/envios|oauth\/(registrar|token|revogar))$/;
+
+/** What comes in "Authorization: Bearer …", or nothing. */
+export const tokenDoPedido = (req: FastifyRequest) =>
+  /^Bearer (.+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
 
 export const PREFIXO_API_PUBLICA = '/api/publico/';
 export const ehApiPublica = (url: string) => url.startsWith(PREFIXO_API_PUBLICA);
