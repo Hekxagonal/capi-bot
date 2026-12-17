@@ -297,13 +297,14 @@
   margin: 0 0 8px 16px;
 }
 
-.blog-texto details {
+/* The ones that the author wrote, not the terminals. */
+.blog-texto details:not(.terminal) {
   margin: 1em 0;
   padding: 8px 12px;
   border: 2px solid #2b1a1c;
 }
 
-.blog-texto summary {
+.blog-texto details:not(.terminal) > summary {
   font-weight: 700;
   cursor: pointer;
 }

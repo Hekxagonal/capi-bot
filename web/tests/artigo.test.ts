@@ -2,7 +2,6 @@ import { citarPrompt, promptsCitados } from '@cbb/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { comecoDoPrompt } from '../src/publico/CitacaoDePrompt';
 import { TextoDoArtigo } from '../src/publico/TextoDoArtigo';
 
 const html = (texto: string) =>
@@ -91,12 +90,5 @@ describe('prompts citados nos artigos', () => {
     ].join('\n\n');
     expect(promptsCitados(texto)).toEqual(['primeiro', 'com-codigo', 'citado']);
     expect(html(citarPrompt('com-codigo', 'Use:\n```ts\n1\n```'))).toContain('```ts');
-  });
-
-  it('mostra só o começo de um prompt longo, sem cortar palavras', () => {
-    expect(comecoDoPrompt('a\nb\nc\nd\ne\nf\ng')).toBe('a\nb\nc\nd\ne\nf');
-    const comeco = comecoDoPrompt('palavra '.repeat(100));
-    expect(comeco.length).toBeLessThanOrEqual(320);
-    expect(comeco).toMatch(/palavra$/);
   });
 });

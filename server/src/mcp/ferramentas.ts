@@ -813,7 +813,7 @@ export function criarServidorMcp({ app, env, acesso, logger }: Contexto) {
     {
       titulo: 'Criar um artigo do blog',
       descricao:
-        'Cria um rascunho, com o conteúdo em Markdown. Aceita HTML simples, como no GitHub. Para citar um prompt da biblioteca, use um bloco de código com a linguagem prompt:<slug>; dentro vai o trecho a mostrar, ou nada para mostrar o começo. Slug vazio: feito do título. Imagens de outros sites não aparecem no artigo: envie com enviar_imagem ou reutilize uma de listar_imagens. Sem capa: ' +
+        'Cria um rascunho, com o conteúdo em Markdown. Aceita HTML simples, como no GitHub. Para citar um prompt da biblioteca, use um bloco de código com a linguagem prompt:<slug>; dentro vai o trecho a mostrar com o terminal fechado, ou nada para mostrar só o título. Slug vazio: feito do título. Imagens de outros sites não aparecem no artigo: envie com enviar_imagem ou reutilize uma de listar_imagens. Sem capa: ' +
         'capaId nulo. A imagem de compartilhamento usa spriteId (de listar_sprites; nulo é o ' +
         'sprite padrão) e corFundo (#rrggbb). Para aparecer no site, publique com publicar_post.',
       entrada: postSchema.shape,

@@ -195,11 +195,11 @@ A página pública `/prompts` é uma biblioteca de prompts prontos para copiar, 
 
 Quem cuida dela é a Organização, na página **Prompts** do painel ou por um agente. Um prompt nasce como rascunho e só aparece no site depois de publicado. Ao excluir um, uma cópia completa fica na Auditoria.
 
-Um artigo do blog pode citar um prompt: no editor, use o botão **Citar um prompt**. O artigo mostra um terminal com um trecho, que abre o prompt inteiro para copiar, e a página do prompt lista os artigos que o citam. No Markdown, a citação é um bloco de código com a linguagem `prompt:<slug>`:
+Um artigo do blog pode citar um prompt: no editor, use o botão **Citar um prompt**. O artigo mostra um terminal de uma linha, com o título, que se expande com o prompt inteiro para copiar, e a página do prompt lista os artigos que o citam. No Markdown, a citação é um bloco de código com a linguagem `prompt:<slug>`:
 
 ````markdown
 ```prompt:revisor-de-codigo
-O trecho que aparece no artigo. Sem nada aqui, aparece o começo do prompt.
+O trecho que aparece abaixo do título, com o terminal fechado. Sem nada aqui, fica só a linha.
 ```
 ````
 

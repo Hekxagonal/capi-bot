@@ -61,7 +61,7 @@ export function EscolhaDoPrompt({ aberto, aoFechar, aoInserir }: Props) {
             aria-label="Trecho que aparece no artigo"
           />
           <Typography.Text type="secondary">
-            Vazio: o começo do prompt. O leitor toca no terminal e vê o prompt inteiro.
+            Vazio: só a linha com o título. O leitor toca no terminal e vê o prompt inteiro.
           </Typography.Text>
         </Flex>
         {slug && <CitacaoDePrompt key={slug} slug={slug} trecho={trecho} />}

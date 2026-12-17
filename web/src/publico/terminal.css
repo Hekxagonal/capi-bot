@@ -1,11 +1,16 @@
-/* A terminal drawn in blocks of 4px, like the rest of the site. */
+/* A dark terminal drawn in blocks of 4px, like the rest of the site. */
 .terminal {
-  margin: 1.5em 0;
-}
-
-.terminal-janela {
-  /* The corners have two steps: the window looks rounder than the paper boxes. */
-  --degraus: polygon(
+  box-sizing: border-box;
+  width: 100%;
+  margin: 24px 0;
+  padding: 8px;
+  background: #0f1117;
+  /* A dark frame, with light from above inside it. */
+  box-shadow:
+    inset 0 0 0 4px #05060a,
+    inset 0 8px #2b303d,
+    inset 0 0 0 8px #1b1f2a;
+  clip-path: polygon(
     8px 0,
     calc(100% - 8px) 0,
     calc(100% - 8px) 4px,
@@ -27,101 +32,70 @@
     4px 4px,
     8px 4px
   );
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 100%;
-  margin: 0;
-  padding: 4px;
-  border: 0;
-  background: #2b1a1c;
-  clip-path: var(--degraus);
-  color: #fbeecb;
-  font: inherit;
+  color: #e6e8ef;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 12px;
+  line-height: 16px;
   text-align: left;
 }
 
-button.terminal-janela:enabled {
+/* More of the title fits on a phone. */
+@media (max-width: 615px) {
+  .terminal {
+    font-size: 10px;
+  }
+}
+
+.terminal > summary {
+  font-weight: 400;
+  list-style: none;
   cursor: pointer;
 }
 
-.terminal-barra {
+.terminal > summary::-webkit-details-marker {
+  display: none;
+}
+
+.terminal > summary:is(:hover, :focus-visible) {
+  background: #1b1f2a;
+  outline: none;
+}
+
+.terminal > summary:focus-visible {
+  box-shadow: inset 4px 0 #5fd38d;
+}
+
+.terminal-linha {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px;
-  background: #d97757;
-  /* Light from above and shadow below, one block each. */
-  box-shadow:
-    inset 0 4px #eb9a7d,
-    inset 0 -4px #a94f37;
-}
-
-.terminal-luzes {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-
-.terminal-luzes i {
-  width: 8px;
-  height: 8px;
-  background: #fbeecb;
-}
-
-.terminal-luzes i:nth-child(2) {
-  background: #f7c548;
-}
-
-.terminal-luzes i:nth-child(3) {
-  background: #1f6654;
-}
-
-.terminal-titulo {
-  flex: 1;
-  min-width: 0;
-  color: #2b1a1c;
-  font-family: 'Press Start 2P', monospace;
-  font-size: 10px;
-  line-height: 16px;
-  overflow-wrap: anywhere;
-}
-
-.terminal-tela {
-  position: relative;
-  display: flex;
-  gap: 12px;
-  margin: 4px 0;
-  padding: 16px 12px;
-  /* Lines of an old screen. */
-  background: repeating-linear-gradient(#0b2826 0 4px, #0e302d 4px 8px);
-  color: #fbeecb;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 14px;
-  line-height: 1.6;
+  padding: 12px;
 }
 
 .terminal-sinal {
   flex: none;
-  color: #f7c548;
-  font-family: 'Press Start 2P', monospace;
-  font-size: 12px;
-  line-height: 24px;
+  color: #5fd38d;
 }
 
-.terminal-texto {
+/* One line while closed. A long title shows whole when it opens, or when nothing opens. */
+.terminal-titulo {
   min-width: 0;
-  white-space: pre-wrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal:is([open], div) .terminal-titulo {
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .terminal-cursor {
-  display: inline-block;
+  flex: none;
   width: 8px;
-  height: 16px;
-  margin-left: 4px;
-  background: #f7c548;
-  vertical-align: -3px;
+  height: 12px;
+  margin-left: -4px;
+  background: #5fd38d;
   animation: terminal-piscar 1s steps(1) infinite;
 }
 
@@ -131,110 +105,50 @@ button.terminal-janela:enabled {
   }
 }
 
-.terminal-cortado {
-  padding-bottom: 28px;
+.terminal-linha .links-icone {
+  flex: none;
+  width: 12px;
+  margin-left: auto;
 }
 
-/* There is more text below: the screen ends in a pattern of dots. */
-.terminal-cortado::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 16px;
-  /* From sparse to dense, one row of blocks at a time. */
-  background:
-    linear-gradient(90deg, #1f6654 4px, transparent 4px) 8px 0 / 16px 4px repeat-x,
-    linear-gradient(90deg, #1f6654 4px, transparent 4px) 4px 4px / 8px 4px repeat-x,
-    linear-gradient(90deg, #1f6654 4px, transparent 4px) 0 8px / 8px 4px repeat-x,
-    linear-gradient(90deg, #1f6654 4px, transparent 4px) 4px 12px / 8px 4px repeat-x;
+.terminal[open] .terminal-linha .links-icone {
+  transform: scaleY(-1);
 }
 
-.terminal-rodape {
-  padding: 8px 12px;
-  background: #1f6654;
-  box-shadow: inset 0 -4px #123b36;
-  font-family: 'Press Start 2P', monospace;
-  font-size: 10px;
-  line-height: 16px;
-  text-align: center;
-}
-
-button.terminal-janela:enabled:hover .terminal-rodape,
-button.terminal-janela:enabled:focus-visible .terminal-rodape {
-  background: #f7c548;
-  box-shadow: inset 0 -4px #d97757;
-  color: #2b1a1c;
-}
-
-button.terminal-janela:focus-visible {
-  outline: none;
-}
-
-.terminal-popup {
-  box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  max-width: none;
-  max-height: none;
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.terminal-popup::backdrop {
-  background: rgb(11 40 38 / 80%);
-}
-
-html:has(.terminal-popup[open]) {
-  overflow: hidden;
-}
-
-.terminal-popup .terminal-janela {
-  max-height: calc(100dvh - 32px);
-}
-
-.terminal-popup .terminal-titulo {
-  font-size: 12px;
-}
-
-.terminal-popup .terminal-tela {
-  display: block;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+/* Prompts have accents, symbols and code, so they are not in the pixel font. */
+.terminal-previa,
+.terminal .terminal-tela {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  scrollbar-color: #d97757 #0b2826;
 }
 
-.terminal-popup .terminal-tela:focus-visible {
-  outline: 4px solid #f7c548;
-  outline-offset: -4px;
-}
-
-.terminal-fechar {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  padding: 8px;
-  border: 4px solid #2b1a1c;
-  background: #fbeecb;
-  color: #2b1a1c;
-  cursor: pointer;
-}
-
-.terminal-fechar svg {
+.terminal-previa {
   display: block;
-  width: 100%;
+  padding: 0 12px 12px;
+  color: #b4bac8;
 }
 
-.terminal-fechar:hover,
-.terminal-fechar:focus-visible {
-  background: #f7c548;
-  outline: none;
+.terminal[open] .terminal-previa {
+  display: none;
+}
+
+.terminal .terminal-tela {
+  max-height: min(480px, 60vh);
+  margin: 0;
+  padding: 12px;
+  overflow: hidden auto;
+  border-top: 4px solid #1b1f2a;
+  background: none;
+  color: inherit;
+  scrollbar-color: #3a4152 #0f1117;
+}
+
+.terminal .terminal-tela:focus-visible {
+  outline: 4px solid #5fd38d;
+  outline-offset: -4px;
 }
 
 .terminal-acoes {
@@ -242,12 +156,17 @@ html:has(.terminal-popup[open]) {
   flex-wrap: wrap;
   gap: 12px;
   padding: 12px;
-  background: #1f6654;
+  border-top: 4px solid #1b1f2a;
 }
 
 .terminal-acoes > * {
   flex: 1 1 auto;
   text-align: center;
+}
+
+/* Not the color of the links of a post. */
+.terminal .terminal-acoes a {
+  color: #2b1a1c;
 }
 
 @media (prefers-reduced-motion: reduce) {
