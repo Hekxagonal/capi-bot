@@ -102,6 +102,10 @@ async function iniciar() {
         timezone: FUSO,
         noOverlap: true,
       });
+      // Reads only what is due, so running often just makes a new seal show up soon.
+      const lerCommits = seguro('commits do GitHub', app.contribuicoes.atualizar);
+      cron.schedule('*/10 * * * *', lerCommits);
+      lerCommits();
       app.moderacao.limpar();
       cron.schedule('0 4 * * *', () => app.moderacao.limpar(), { timezone: FUSO });
       cron.schedule('30 4 * * *', () => app.agentes.limpar(), { timezone: FUSO });

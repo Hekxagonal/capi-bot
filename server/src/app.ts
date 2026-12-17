@@ -25,6 +25,7 @@ import { criarAuditoria } from './services/auditoria';
 import { criarBlog } from './services/blog';
 import { criarConfiguracoes } from './services/configuracoes';
 import { criarConteudo } from './services/conteudo';
+import { criarContribuicoes } from './services/contribuicoes';
 import { criarDocumentacao } from './services/documentacao';
 import { criarEnvios } from './services/envios';
 import { criarEventos, type AgendaDiscord } from './services/eventos';
@@ -72,6 +73,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     sprites,
     site,
   });
+  const contribuicoes = criarContribuicoes({ db, logger });
   const previas = criarPrevias(sprites);
   const uso = criarUso(db, auditoria, configuracoes.obter);
   const eventos = criarEventos({ db, agenda, auditoria, logger });
@@ -182,6 +184,7 @@ export function montarAplicacao(env: Ambiente, db: Banco, logger: Logger, ponte:
     sprites,
     previas,
     selos,
+    contribuicoes,
     uso,
     eventos,
     moderacao,

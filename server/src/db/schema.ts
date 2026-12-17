@@ -352,6 +352,15 @@ export const selos = sqliteTable(
   ],
 );
 
+/** Who made the commits of each project with a seal, as GitHub last told. */
+export const contribuicoes = sqliteTable('contribuicoes', {
+  /** "ana/app", in lower case: GitHub ignores it, and the seals keep what was typed. */
+  repositorio: text('repositorio').primaryKey(),
+  lidoEm: integer('lido_em', { mode: 'timestamp_ms' }).notNull(),
+  /** Commits of each user name, also in lower case. */
+  commits: text('commits', { mode: 'json' }).$type<Record<string, number>>().notNull(),
+});
+
 /** Prompts of the public library. The tags are apart from the blog's, which drops unused ones. */
 export const prompts = sqliteTable(
   'prompts',

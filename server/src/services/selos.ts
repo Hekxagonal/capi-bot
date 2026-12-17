@@ -10,6 +10,8 @@ import {
   type AjustesArteSelo,
   type ArteSelo,
   type ArtesSelo,
+  type ContribuicaoDoSelo,
+  type ContribuicoesDoSelo,
   type DadosArteSelo,
   type DadosSelo,
   type FiltroSelos,
@@ -25,7 +27,7 @@ import {
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { PNG } from 'pngjs';
 import type { Banco } from '../db';
-import { selos, selosArtes } from '../db/schema';
+import { contribuicoes, selos, selosArtes } from '../db/schema';
 import { desenharSelo, type Arte } from '../selos/desenho';
 import { Grade } from '../selos/grade';
 import { abrirSprite, type SpriteDoSelo } from '../selos/reduzir';
@@ -292,6 +294,39 @@ export function criarSelos({
       )
       .get();
 
+  /** The commits of an expert in the projects with a seal, or of the experts in a project. */
+  function contribuicoesDe({ tipo, github }: Linha): ContribuicoesDoSelo | null {
+    const deste = github.toLowerCase();
+    if (!deste) return null;
+    const lidas = new Map(
+      db
+        .select()
+        .from(contribuicoes)
+        .all()
+        .map((c) => [c.repositorio, c.commits]),
+    );
+    const outros = db
+      .select(colunas)
+      .from(selos)
+      .where(eq(selos.tipo, tipo === 'expert' ? 'projeto' : 'expert'))
+      .orderBy(desc(selos.id))
+      .all();
+    // Two seals can have the same GitHub, and its commits count once, in the newest seal.
+    const itens = new Map<string, ContribuicaoDoSelo>();
+    for (const outro of outros) {
+      const dele = outro.github.toLowerCase();
+      const [repositorio, usuario] = tipo === 'expert' ? [dele, deste] : [deste, dele];
+      const commits = lidas.get(repositorio)?.[usuario];
+      // Not just "!commits": a user called "constructor" would find the one of every object.
+      if (typeof commits !== 'number' || itens.has(dele)) continue;
+      const { nome, codigo } = outro;
+      itens.set(dele, { nome, github: outro.github, pagina: paginaDe(codigo), commits });
+    }
+    if (!itens.size) return null;
+    const lista = [...itens.values()].sort((a, b) => b.commits - a.commits);
+    return { total: lista.reduce((soma, { commits }) => soma + commits, 0), itens: lista };
+  }
+
   return {
     obter,
 
@@ -480,6 +515,7 @@ export function criarSelos({
         atualizadoEm: selo.atualizadoEm.toISOString(),
         pagina: paginaDe(codigo),
         imagens: { pequeno: imagem('pequeno'), grande: imagem('grande') },
+        contribuicoes: contribuicoesDe(selo),
       };
     },
 

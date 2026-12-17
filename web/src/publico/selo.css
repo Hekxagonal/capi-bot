@@ -59,6 +59,68 @@
   overflow-wrap: anywhere;
 }
 
+/* A terminal as wide as the two groups of links above. */
+.selo-conteudo .selo-commits {
+  max-width: 584px;
+  margin: 32px 0 0;
+}
+
+/* The groups are one above the other here. */
+@media (max-width: 615px) {
+  .selo-conteudo .selo-commits {
+    max-width: 280px;
+  }
+
+  /* The total always fits in the line. */
+  .selo-commits-onde {
+    display: none;
+  }
+}
+
+.selo-commits ul {
+  max-height: 320px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border-top: 4px solid #1b1f2a;
+  list-style: none;
+  scrollbar-color: #3a4152 #0f1117;
+}
+
+.selo-commits li a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  color: inherit;
+  font-size: 10px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.selo-commits li a:is(:hover, :focus-visible) {
+  background: #1b1f2a;
+  outline: none;
+}
+
+.selo-commits li a:focus-visible {
+  box-shadow: inset 4px 0 #5fd38d;
+}
+
+.selo-commits small {
+  display: block;
+  margin-top: 4px;
+  color: #8b93a7;
+  font-size: 8px;
+  line-height: 12px;
+}
+
+.selo-commits-total {
+  flex: none;
+  color: #5fd38d;
+}
+
 .selo-saidas {
   gap: 12px 24px;
   margin-top: 32px;

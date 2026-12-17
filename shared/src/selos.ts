@@ -237,12 +237,30 @@ export interface SeloSalvo extends Selo {
   cargo: CargoDoSelo | null;
 }
 
+/** Commits that link two seals: in the page of an expert, a project; in the one of a project, an expert. */
+export interface ContribuicaoDoSelo {
+  nome: string;
+  github: string;
+  /** Address of the page of the other seal. */
+  pagina: string;
+  commits: number;
+}
+
+export interface ContribuicoesDoSelo {
+  /** Commits of the whole list. */
+  total: number;
+  /** The ones with more commits first. */
+  itens: ContribuicaoDoSelo[];
+}
+
 /** What anyone can see of a seal, to use it in a README. The images are the Portuguese ones. */
 export interface SeloPublico extends DadosSelo {
   atualizadoEm: string;
   pagina: string;
   /** The addresses stay the same when the seal is edited, and the images change by themselves. */
   imagens: Record<TamanhoSelo, { url: string; largura: number }>;
+  /** Null without commits, or before GitHub is read for the first time. */
+  contribuicoes: ContribuicoesDoSelo | null;
 }
 
 /** A seal in the public list. The rest is on its page. */

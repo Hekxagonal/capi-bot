@@ -39,6 +39,9 @@ const pt = {
   paraReadme: 'Para o README do GitHub',
   copiarLink: 'Copiar link',
   enderecoDaImagem: 'Endereço público da imagem',
+  commits: (total: number) =>
+    `${total.toLocaleString('pt-BR')} ${total === 1 ? 'commit' : 'commits'}`,
+  noGithub: 'no GitHub',
   naoEncontrado: 'Selo não encontrado',
   naoEOficial: 'Este endereço não é de um selo oficial da comunidade, ou o selo foi excluído.',
   erroNoSelo: 'Não foi possível carregar o selo. Atualize a página.',
@@ -85,6 +88,8 @@ const en: typeof pt = {
   paraReadme: 'For a GitHub README',
   copiarLink: 'Copy link',
   enderecoDaImagem: 'Public image address',
+  commits: (total) => `${total.toLocaleString('en-US')} ${total === 1 ? 'commit' : 'commits'}`,
+  noGithub: 'on GitHub',
   naoEncontrado: 'Badge not found',
   naoEOficial: 'This is not the address of an official community badge, or the badge was deleted.',
   erroNoSelo: 'The badge could not be loaded. Refresh the page.',

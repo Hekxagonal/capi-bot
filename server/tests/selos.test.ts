@@ -720,7 +720,17 @@ describe('página pública do selo', () => {
     const selo = r.json<SeloPublico>();
     expect(selo).toMatchObject({ ...expert, pagina });
     expect(Object.keys(selo).sort()).toEqual(
-      ['atualizadoEm', 'discord', 'github', 'imagens', 'linkedin', 'nome', 'pagina', 'tipo'].sort(),
+      [
+        'atualizadoEm',
+        'contribuicoes',
+        'discord',
+        'github',
+        'imagens',
+        'linkedin',
+        'nome',
+        'pagina',
+        'tipo',
+      ].sort(),
     );
 
     for (const { url, largura } of Object.values(selo.imagens)) {

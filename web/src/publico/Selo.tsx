@@ -6,9 +6,11 @@ import {
   imagemNoIdioma,
   linksDoSelo,
   TAMANHOS_SELO,
+  type ContribuicoesDoSelo,
   type RedeSelo,
   type SeloPublico,
   type TamanhoSelo,
+  type TipoSelo,
 } from '@cbb/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useCopiar } from './copiar';
@@ -17,6 +19,7 @@ import { Fundo } from './Fundo';
 import { Icone, type NomeDoIcone } from './Icone';
 import { comIdioma, idiomaDaPagina, TEXTOS } from './idioma';
 import { Idiomas } from './Idiomas';
+import { Terminal } from './Terminal';
 
 const TAMANHOS = Object.keys(TAMANHOS_SELO) as TamanhoSelo[];
 const idioma = idiomaDaPagina();
@@ -74,9 +77,37 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
+/** The total is always there. The list can get long, so it opens on a click and scrolls. */
+function Commits({ tipo, total, itens }: ContribuicoesDoSelo & { tipo: TipoSelo }) {
+  const titulo = (
+    <>
+      {t.commits(total)}
+      <span className="selo-commits-onde"> {t.noGithub}</span>
+    </>
+  );
+
+  return (
+    <Terminal className="selo-commits" titulo={titulo}>
+      <ul>
+        {itens.map(({ nome, github, pagina, commits }) => (
+          <li key={pagina}>
+            <a href={comIdioma(new URL(pagina).pathname)}>
+              <span>
+                {nome}
+                <small>{tipo === 'expert' ? github : `@${github}`}</small>
+              </span>
+              <span className="selo-commits-total">{t.commits(commits)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Terminal>
+  );
+}
+
 function Oficial({ selo }: { selo: SeloPublico }) {
   const [tamanho, setTamanho] = useState<TamanhoSelo>('pequeno');
-  const { tipo, nome, imagens, atualizadoEm } = selo;
+  const { tipo, nome, imagens, atualizadoEm, contribuicoes } = selo;
   const { largura } = imagens[tamanho];
   const url = imagemNoIdioma(imagens[tamanho].url, idioma);
   const frase = `${nome} ${FRASES_SELO[idioma][tipo]}`;
@@ -157,6 +188,7 @@ function Oficial({ selo }: { selo: SeloPublico }) {
           />
         </Grupo>
       </div>
+      {contribuicoes && <Commits tipo={tipo} {...contribuicoes} />}
     </>
   );
 }
